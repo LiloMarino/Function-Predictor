@@ -166,7 +166,7 @@ O arquivo tem cinco seções. As tabelas abaixo seguem a ordem do arquivo.
 | Chave | Valor | O que faz | Por que este valor |
 |---|---|---|---|
 | `activation_default` | `identity` | Ativação com que todo nó nasce, **inclusive o nó de saída**. No neat-python, saída e ocultos dividem as mesmas chaves de ativação. | A saída precisa alcançar qualquer valor. Exemplo: numa janela 0, 1, …, 9 normalizada, o último valor vira +1,57 e o próximo (10) vira +1,91. `tanh` não passa de 1, então nunca acertaria. |
-| `activation_mutate_rate` | `0.1` | Chance de cada nó trocar de ativação a cada geração, sorteando entre `activation_options`. | Baixa, para a saída ficar quase sempre em `identity` e os ocultos ainda poderem experimentar. Vale conferir a ativação da saída da rede vencedora (seção 7 do notebook). |
+| `activation_mutate_rate` | `0.1` | Chance de cada nó trocar de ativação a cada geração, sorteando entre `activation_options`. | Baixa, para a saída ficar quase sempre em `identity` e os ocultos ainda poderem experimentar. Vale conferir a ativação da saída da rede vencedora (seção 4 do notebook). |
 | `activation_options` | `identity tanh sin gauss relu` | Cardápio de ativações para as mutações. | `sin` combina com as senoides, `tanh`/`gauss`/`relu` dão curvatura. |
 | `aggregation_default` | `sum` | Como o nó junta as entradas: somando (`sum`), multiplicando (`product`), pelo máximo (`max`), etc. | A soma é o padrão das redes neurais. |
 | `aggregation_mutate_rate` | `0.05` | Chance de um nó trocar a agregação. | Baixa: `product` é poderoso mas instável. |
@@ -422,10 +422,12 @@ flowchart TD
 
 ### 6.3 Os gráficos do notebook
 
-- **Fitness:** a linha do melhor deve subir em degraus. Degraus longos e planos são normais (o NEAT procura por tentativa). Se a média (vermelha) gruda no melhor (azul), a população perdeu diversidade.
+- **Erro do melhor genoma (MSE, eixo logarítmico):** a linha do melhor deve descer em degraus. Degraus longos e planos são normais (o NEAT procura por tentativa). As linhas tracejadas são as linhas de base no teste: enquanto a rede estiver acima da verde (diferenças finitas), uma fórmula fixa ainda ganha dela. Se a linha de teste sobe enquanto a de treino desce, a rede está decorando o treino.
 - **Espécies:** faixas que nascem, crescem e somem. Uma faixa única ocupando tudo repete o sintoma "1 espécie só".
-- **Previsão um passo à frente:** a curva tracejada deve colar na real. Erro concentrado nas senoides é o esperado (seção 5).
-- **Extrapolação:** a rede usa as próprias previsões como entrada, e o erro se acumula. Uma rede que acerta o filtro polinomial extrapola polinômios por muitos passos. Nas senoides, a fase costuma escorregar.
+- **Tamanho do melhor genoma:** neurônios ocultos e conexões ativas do vencedor de cada geração. Ficar em zero oculto por centenas de gerações quer dizer que a busca está afinando pesos, sem crescer.
+- **Pesos da janela:** enquanto a rede não tem neurônio oculto, ela é uma soma ponderada da janela, e o gráfico compara esses pesos com os das diferenças finitas (1, −5, 10, −10, 5). Barras coincidentes = a rede redescobriu a recorrência dos polinômios.
+- **Erro de cada previsão:** o erro de cada passo, em desvios-padrão da janela, para a rede e duas linhas de base. Erro concentrado nas senoides é o esperado (seção 5).
+- **Extrapolação:** cada preditor usa as próprias previsões como entrada, e o erro se acumula. A linha pontilhada é a continuação real. Uma rede que acerta o filtro polinomial extrapola polinômios por muitos passos. Nas senoides, a fase costuma escorregar.
 
 ---
 
@@ -436,11 +438,11 @@ Cada receita muda uma coisa de cada vez. Rode com a mesma `seed` para comparar c
 | Experimento | O que mudar | O que observar |
 |---|---|---|
 | Janela menor | `num_inputs = 5` no cfg | Os polinômios ainda cabem (a recorrência usa 5 valores). As senoides ficam com menos informação para estimar a frequência. |
-| Janela maior | `num_inputs = 20` e `N_POINTS = 60` no notebook | Mais contexto para as senoides, mais conexões para o NEAT afinar. |
-| Só senoides | passar `TRIGONOMETRIC` em vez de `ALL_FUNCTIONS` para `build_balanced_dataset` | O treino foca no único caso em que a rede pode bater o filtro. A tabela de teste mostra se ela bate. |
+| Janela maior | `num_inputs = 20` e `N_POINTS = 60` em `experiment_a.py` | Mais contexto para as senoides, mais conexões para o NEAT afinar. |
+| Só senoides | passar `TRIGONOMETRIC` em vez de `ALL_FUNCTIONS` em `build_train_sequences` (`experiment_a.py`) e treinar com `--run trig` | O treino foca no único caso em que a rede pode bater o filtro. A tabela de teste mostra se ela bate. |
 | Frequências mais altas | `"b": (0.5, 2.5)` em sine/cosine nas faixas de parâmetro | Com b perto de π, um período cabe em 2 pontos e a sequência fica quase aleatória para a rede. |
 | Mais diversidade | `compatibility_threshold` 2,0 a 2,2 | Mais espécies, crescimento mais lento, chance maior de redes diferentes. |
 | Busca gulosa | `compatibility_threshold` 2,8 | Menos espécies, afinação rápida de redes pequenas (ver a calibração da seção 3.6). |
 | População maior | `pop_size = 600` | Mais exploração por geração. O tempo por geração dobra. |
 | Sem multiplicação | `aggregation_options = sum` | Mostra quanto do ganho nas senoides vem do `product`. |
-| Continuar um treino | `restore_checkpoint("runs/checkpoints/neat-checkpoint-<geração>", config)`, `add_reporters(population)` e `population.run(...)` | O treino segue de onde parou, com os valores do cfg atual. Um checkpoint é salvo a cada 25 gerações. |
+| Continuar um treino | rodar `uv run train-a` de novo (ou `uv run train-a --run <nome>`) | O treino segue da última geração completa, com os valores do cfg atual. O estado é salvo a cada geração em `runs/a/<nome>/state.pkl`. |

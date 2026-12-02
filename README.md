@@ -33,8 +33,25 @@ Requer [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync                    # cria o .venv com Python 3.13 e instala o pacote em modo editável
+```
+
+**1. Treinar no terminal.** O console mostra cada geração: fitness, espécies e tempo.
+
+```bash
+uv run train-a                       # treina até o Ctrl+C ou até o fitness_threshold do cfg
+uv run train-a --generations 100     # roda mais 100 gerações e para
+uv run train-a --run trig            # outro treino, em outra pasta
+```
+
+O estado inteiro (população, espécies, sorteios, histórico e melhor genoma) é salvo a cada geração em `runs/a/<run>/state.pkl`. `Ctrl+C` pausa, e rodar o mesmo comando de novo continua da última geração completa, inclusive depois de desligar o PC. Pausar e continuar dá exatamente o mesmo treino que rodar direto.
+
+**2. Analisar no notebook.** O notebook não treina: carrega o estado salvo e faz os gráficos.
+
+```bash
 uv run jupyter notebook    # abre o notebooks/a_next_value.ipynb
 ```
+
+Rode a célula **Setup** (ela escolhe o treino em `RUN`) e depois qualquer seção, na ordem que quiser.
 
 Verificação do código:
 
@@ -48,16 +65,17 @@ uv run pyright
 ```text
 config/neat.cfg                  configuração do NEAT (explicada na aula)
 docs/NEAT_GUIDE.md               a aula
-notebooks/a_next_value.ipynb     experimento A: dados, linhas de base, treino, teste, topologia
+notebooks/a_next_value.ipynb     análise de um treino do experimento A (só carrega, não treina)
 src/function_predictor/
   generators/                    as famílias de funções
   datasets.py                    sequências e dataset balanceado por função
   baselines.py                   preditores fixos de comparação
+  experiment_a.py                dados do experimento A e o comando `train-a`
   neat_core/
     evaluator.py                 janelas, normalização, MSE e fitness
-    trainer.py                   treino paralelo, checkpoints, salvar/carregar genoma
-    visualizer.py                gráficos de treino, previsão, extrapolação e topologia
-runs/                            checkpoints e modelos salvos (fora do git)
+    trainer.py                   treino paralelo, salvar e retomar o estado a cada geração
+    visualizer.py                gráficos de evolução, pesos, erro, extrapolação e topologia
+runs/a/<run>/state.pkl           estado de cada treino (fora do git)
 ```
 
 ## Roteiro
