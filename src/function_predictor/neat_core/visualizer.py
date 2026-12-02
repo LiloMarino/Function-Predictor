@@ -6,10 +6,12 @@ import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import matplotlib.lines as mlines
+from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 import neat
 
-from datasets.sequence_builder import SequenceSample
-from neat_core.evaluator import WINDOW_SIZE
+from function_predictor.datasets import SequenceSample
+from function_predictor.neat_core.evaluator import normalize_window, predict_sequence
 
 
 # ---------------------------------------------------------------------------
@@ -19,8 +21,8 @@ from neat_core.evaluator import WINDOW_SIZE
 
 def plot_fitness(
     stats: neat.StatisticsReporter,
-    ax: plt.Axes | None = None,
-) -> plt.Axes:
+    ax: Axes | None = None,
+) -> Axes:
     """Plota o fitness máximo e médio ao longo das gerações."""
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 4))
@@ -54,8 +56,8 @@ def plot_fitness(
 
 def plot_species(
     stats: neat.StatisticsReporter,
-    ax: plt.Axes | None = None,
-) -> plt.Axes:
+    ax: Axes | None = None,
+) -> Axes:
     """Plota o número de espécies por geração (gráfico de área empilhada)."""
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 4))
@@ -84,7 +86,7 @@ def plot_species(
     return ax
 
 
-def plot_training_summary(stats: neat.StatisticsReporter) -> plt.Figure:
+def plot_training_summary(stats: neat.StatisticsReporter) -> Figure:
     """Figura com fitness e espécies lado a lado."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 5))
     plot_fitness(stats, ax=ax1)
@@ -101,9 +103,9 @@ def plot_training_summary(stats: neat.StatisticsReporter) -> plt.Figure:
 def draw_network(
     config: neat.Config,
     genome: neat.DefaultGenome,
-    ax: plt.Axes | None = None,
+    ax: Axes | None = None,
     node_radius: float = 0.04,
-) -> plt.Axes:
+) -> Axes:
     """Desenha a topologia da rede evoluída.
 
     - Nós de entrada: azul claro (esquerda)
@@ -192,7 +194,7 @@ def draw_network(
             kind = "hidden"
             label = str(key)
 
-        circle = plt.Circle(
+        circle = mpatches.Circle(
             (x, y),
             node_radius,
             color=node_colors[kind],
@@ -231,43 +233,33 @@ def draw_network(
 # ---------------------------------------------------------------------------
 
 
-def _normalize(y: np.ndarray) -> tuple[np.ndarray, float, float]:
-    mean = float(np.mean(y))
-    std = float(np.std(y)) + 1e-8
-    return (y - mean) / std, mean, std
-
-
 def plot_prediction(
     net: neat.nn.FeedForwardNetwork,
     sequence: SequenceSample,
-    ax: plt.Axes | None = None,
-    window_size: int = WINDOW_SIZE,
-) -> plt.Axes:
-    """Plota valores reais vs. preditos pela rede em uma sequência."""
+    window_size: int,
+    ax: Axes | None = None,
+) -> Axes:
+    """Plota valores reais vs. previstos um passo à frente, sempre a partir de valores reais."""
     if ax is None:
         _, ax = plt.subplots(figsize=(12, 4))
 
     y = sequence.y_values
-    y_norm, mean, std = _normalize(y)
+    predicted: list[float] = []
+    for i in range(len(y) - window_size):
+        window_norm, mean, std = normalize_window(y[i : i + window_size])
+        predicted.append(net.activate(window_norm.tolist())[0] * std + mean)
 
-    actual, predicted = [], []
-    for i in range(len(y_norm) - window_size):
-        window = y_norm[i : i + window_size].tolist()
-        pred_norm = net.activate(window)[0]
-        actual.append(float(y[i + window_size]))
-        predicted.append(pred_norm * std + mean)
-
-    actual_arr = np.array(actual)
+    actual_arr = y[window_size:]
     predicted_arr = np.array(predicted)
     mse = float(np.mean((actual_arr - predicted_arr) ** 2))
 
     indices = range(window_size, len(y))
     ax.plot(range(len(y)), y, "k-", alpha=0.3, label="Sequência completa")
     ax.plot(indices, actual_arr, "b-", linewidth=1.5, label="Real")
-    ax.plot(indices, predicted_arr, "r--", linewidth=1.5, label="Predito")
+    ax.plot(indices, predicted_arr, "r--", linewidth=1.5, label="Previsto")
     ax.set_xlabel("Passo")
     ax.set_ylabel("Valor")
-    ax.set_title(f"{sequence.function_name}  |  MSE = {mse:.4f}")
+    ax.set_title(f"{sequence.function_name}  |  MSE na escala original = {mse:.4g}")
     ax.legend()
     ax.grid(True, alpha=0.3)
     return ax
@@ -276,21 +268,19 @@ def plot_prediction(
 def plot_extrapolation(
     net: neat.nn.FeedForwardNetwork,
     sequence: SequenceSample,
+    window_size: int,
     n_extra: int = 10,
-    ax: plt.Axes | None = None,
-    window_size: int = WINDOW_SIZE,
-) -> plt.Axes:
+    ax: Axes | None = None,
+) -> Axes:
     """Plota a sequência conhecida + extrapolação além dos dados de treino.
 
     Mostra até onde a rede consegue extrapolar sem ver novos valores reais.
     """
-    from neat_core.evaluator import predict_sequence
-
     if ax is None:
         _, ax = plt.subplots(figsize=(12, 4))
 
     y = sequence.y_values
-    extra = predict_sequence(net, y, n_steps=n_extra)
+    extra = predict_sequence(net, y, window_size, n_steps=n_extra)
 
     n = len(y)
     ax.plot(range(n), y, "b-", linewidth=1.5, label="Sequência conhecida")

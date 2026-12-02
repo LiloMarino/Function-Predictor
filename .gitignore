@@ -219,6 +219,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-checkpoints/
+runs/
 *.pkl
 *.ansi

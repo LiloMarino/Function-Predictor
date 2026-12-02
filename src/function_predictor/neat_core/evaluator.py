@@ -1,0 +1,138 @@
+"""Avaliação de fitness para o problema "janela → próximo valor".
+
+A rede recebe uma janela de `num_inputs` valores (tamanho definido no neat.cfg)
+e prevê o valor seguinte. Cada janela é normalizada pelos próprios valores, e o
+alvo vai para a mesma escala: a rede só enxerga o passado.
+
+fitness = 1 / (1 + MSE), entre 0 (péssimo) e 1 (perfeito).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+
+import neat
+import numpy as np
+
+from function_predictor.datasets import SequenceSample
+
+_EPS = 1e-8
+
+# Recebe a janela normalizada e devolve a previsão na mesma escala.
+WindowPredictor = Callable[[np.ndarray], float]
+
+
+@dataclass(frozen=True, slots=True)
+class WindowSet:
+    """Todas as janelas normalizadas de um dataset, com o alvo de cada uma.
+
+    As janelas não dependem do genoma, então são calculadas uma vez por dataset.
+    """
+
+    windows: np.ndarray  # (n_janelas, tamanho)
+    targets: np.ndarray  # (n_janelas,)
+
+
+def window_size(config: neat.Config) -> int:
+    return config.genome_config.num_inputs
+
+
+def normalize_window(window: np.ndarray) -> tuple[np.ndarray, float, float]:
+    """Z-score da janela. Retorna (janela_normalizada, média, desvio)."""
+    mean = float(np.mean(window))
+    std = float(np.std(window)) + _EPS
+    return (window - mean) / std, mean, std
+
+
+def build_window_set(sequences: Sequence[SequenceSample], size: int) -> WindowSet:
+    windows: list[np.ndarray] = []
+    targets: list[float] = []
+
+    for sample in sequences:
+        y = sample.y_values
+        for i in range(len(y) - size):
+            window_norm, mean, std = normalize_window(y[i : i + size])
+            windows.append(window_norm)
+            targets.append((float(y[i + size]) - mean) / std)
+
+    return WindowSet(
+        windows=np.array(windows).reshape(-1, size),
+        targets=np.array(targets),
+    )
+
+
+def predictor_mse(predict: WindowPredictor, window_set: WindowSet) -> float:
+    """MSE médio de um preditor sobre todas as janelas.
+
+    Rede e linhas de base passam por este mesmo caminho, então os números são
+    diretamente comparáveis.
+    """
+    if len(window_set.targets) == 0:
+        return float("inf")
+
+    with np.errstate(over="ignore", invalid="ignore"):
+        predictions = np.array([predict(w) for w in window_set.windows])
+        return float(np.mean((predictions - window_set.targets) ** 2))
+
+
+def mse_by_category(
+    predictors: dict[str, WindowPredictor],
+    sequences: Sequence[SequenceSample],
+    size: int,
+) -> dict[str, dict[str, float]]:
+    """MSE de cada preditor em cada família. A chave "janelas" guarda o tamanho da amostra."""
+    table: dict[str, dict[str, float]] = {}
+    categories = sorted({s.category for s in sequences})
+
+    for category in [*categories, "todas"]:
+        subset = [s for s in sequences if category in ("todas", s.category)]
+        window_set = build_window_set(subset, size)
+        row = {name: predictor_mse(p, window_set) for name, p in predictors.items()}
+        row["janelas"] = float(len(window_set.targets))
+        table[category] = row
+
+    return table
+
+
+def network_predictor(net: neat.nn.FeedForwardNetwork) -> WindowPredictor:
+    return lambda window_norm: net.activate(window_norm.tolist())[0]
+
+
+def mse_to_fitness(mse: float) -> float:
+    # Redes que explodem para inf/NaN recebem fitness 0: a ordenação do NEAT
+    # precisa de um número finito para cada genoma.
+    if not np.isfinite(mse):
+        return 0.0
+    return 1.0 / (1.0 + mse)
+
+
+def evaluate_genome(
+    genome: neat.DefaultGenome,
+    config: neat.Config,
+    window_set: WindowSet,
+) -> float:
+    net = neat.nn.FeedForwardNetwork.create(genome, config)
+    return mse_to_fitness(predictor_mse(network_predictor(net), window_set))
+
+
+def predict_sequence(
+    net: neat.nn.FeedForwardNetwork,
+    y_known: np.ndarray,
+    size: int,
+    n_steps: int = 1,
+) -> np.ndarray:
+    """Prevê n_steps valores além de y_known, realimentando as próprias previsões."""
+    if len(y_known) < size:
+        raise ValueError(f"y_known precisa ter pelo menos {size} valores")
+
+    history = list(map(float, y_known[-size:]))
+    predictions: list[float] = []
+
+    for _ in range(n_steps):
+        window_norm, mean, std = normalize_window(np.array(history[-size:]))
+        pred = net.activate(window_norm.tolist())[0] * std + mean
+        predictions.append(pred)
+        history.append(pred)
+
+    return np.array(predictions)

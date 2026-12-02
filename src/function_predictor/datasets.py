@@ -5,14 +5,46 @@ from typing import Mapping, Sequence
 
 import numpy as np
 
-from generators import FunctionDefinition, FunctionInstance, Generator
+from function_predictor.generators import FunctionDefinition, FunctionInstance, Generator
+from function_predictor.generators.exponential import EXPONENTIAL_FUNCTIONS
+from function_predictor.generators.logarithmic import LOGARITHMIC_FUNCTIONS
+from function_predictor.generators.polynomial import POLYNOMIAL_FUNCTIONS
+from function_predictor.generators.trigonometric import TRIGONOMETRIC_FUNCTIONS
+
+ParameterRanges = Mapping[str, Mapping[str, tuple[float, float]]]
+
+ALL_FUNCTIONS: list[FunctionDefinition] = (
+    POLYNOMIAL_FUNCTIONS
+    + EXPONENTIAL_FUNCTIONS
+    + LOGARITHMIC_FUNCTIONS
+    + TRIGONOMETRIC_FUNCTIONS
+)
+
+# Faixas sorteadas para cada parâmetro. Elas controlam a dificuldade: com x indo
+# de 0 a 39, coeficientes altos nos termos de grau maior dominam a sequência.
+DEFAULT_PARAM_RANGES: dict[str, dict[str, tuple[float, float]]] = {
+    "linear": {"a": (-3.0, 3.0), "b": (-5.0, 5.0)},
+    "quadratic": {"a": (-0.5, 0.5), "b": (-3.0, 3.0), "c": (-5.0, 5.0)},
+    "cubic": {"a": (-0.1, 0.1), "b": (-0.5, 0.5), "c": (-2.0, 2.0), "d": (-5.0, 5.0)},
+    "quartic": {
+        "a": (-0.02, 0.02),
+        "b": (-0.1, 0.1),
+        "c": (-0.5, 0.5),
+        "d": (-2.0, 2.0),
+        "e": (-5.0, 5.0),
+    },
+    "exponential": {"a": (-2.0, 2.0), "b": (-0.3, 0.3), "c": (-3.0, 3.0)},
+    "logarithmic": {"a": (-3.0, 3.0), "b": (0.5, 2.0), "c": (1.0, 5.0), "d": (-3.0, 3.0)},
+    "sine": {"a": (-3.0, 3.0), "b": (0.1, 1.0), "c": (-np.pi, np.pi), "d": (-3.0, 3.0)},
+    "cosine": {"a": (-3.0, 3.0), "b": (0.1, 1.0), "c": (-np.pi, np.pi), "d": (-3.0, 3.0)},
+}
 
 
 @dataclass(frozen=True, slots=True)
 class SequenceSample:
     function_name: str
     category: str
-    generator: Generator
+    params: dict[str, float]
     x_values: np.ndarray
     y_values: np.ndarray
 
@@ -48,7 +80,7 @@ def generate_sequence(
 
 def generate_random_functions(
     definitions: Sequence[FunctionDefinition],
-    parameter_ranges_by_function: Mapping[str, Mapping[str, tuple[float, float]]],
+    parameter_ranges_by_function: ParameterRanges,
     n: int,
     rng: np.random.Generator | None = None,
 ) -> list[FunctionInstance]:
@@ -100,7 +132,7 @@ def generate_random_functions(
 
 def _validate_parameter_ranges(
     definitions: Sequence[FunctionDefinition],
-    parameter_ranges_by_function: Mapping[str, Mapping[str, tuple[float, float]]],
+    parameter_ranges_by_function: ParameterRanges,
 ) -> dict[str, dict[str, tuple[float, float]]]:
     ranges_by_name: dict[str, dict[str, tuple[float, float]]] = {}
 
@@ -161,10 +193,33 @@ def build_sequences(
             SequenceSample(
                 function_name=instance.name,
                 category=instance.category,
-                generator=instance.generator,
+                params=instance.params,
                 x_values=x_values,
                 y_values=y_values,
             )
         )
 
     return samples
+
+
+def build_balanced_dataset(
+    definitions: Sequence[FunctionDefinition],
+    parameter_ranges_by_function: ParameterRanges,
+    n_per_function: int,
+    x_values: np.ndarray,
+    rng: np.random.Generator,
+) -> list[SequenceSample]:
+    """Gera n_per_function sequências de cada função, só com valores finitos."""
+    functions: list[FunctionInstance] = []
+    for definition in definitions:
+        functions.extend(
+            generate_random_functions(
+                [definition],
+                {definition.name: parameter_ranges_by_function[definition.name]},
+                n_per_function,
+                rng,
+            )
+        )
+
+    samples = build_sequences(functions, x_values)
+    return [s for s in samples if np.isfinite(s.y_values).all()]
