@@ -67,10 +67,13 @@ def add_reporters(
 
     if checkpoint_dir is not None:
         os.makedirs(checkpoint_dir, exist_ok=True)
+        # O Checkpointer imprime o prefixo a cada checkpoint. Relativo ao diretório
+        # de trabalho, o log fica igual em qualquer máquina e o arquivo vai para o
+        # mesmo lugar, já que o processo principal salva sem trocar de diretório.
         population.add_reporter(
             neat.Checkpointer(
                 generation_interval=checkpoint_interval,
-                filename_prefix=str(Path(checkpoint_dir) / "neat-checkpoint-"),
+                filename_prefix=os.path.relpath(Path(checkpoint_dir) / "neat-checkpoint-"),
             )
         )
 
