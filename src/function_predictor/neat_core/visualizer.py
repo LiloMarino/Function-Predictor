@@ -7,11 +7,18 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import matplotlib.lines as mlines
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure
+from matplotlib.ticker import MaxNLocator
 import neat
 
 from function_predictor.datasets import SequenceSample
-from function_predictor.neat_core.evaluator import normalize_window, predict_sequence
+from function_predictor.neat_core.evaluator import (
+    WindowPredictor,
+    WindowSet,
+    network_predictor,
+    one_step_errors,
+    predict_sequence,
+    predictor_mse,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -19,38 +26,44 @@ from function_predictor.neat_core.evaluator import normalize_window, predict_seq
 # ---------------------------------------------------------------------------
 
 
-def plot_fitness(
+def plot_mse_history(
     stats: neat.StatisticsReporter,
+    config: neat.Config,
+    window_sets: dict[str, WindowSet],
+    baseline_mse: dict[str, float],
     ax: Axes | None = None,
+    max_points: int = 200,
 ) -> Axes:
-    """Plota o fitness máximo e médio ao longo das gerações."""
+    """MSE do melhor genoma de cada geração em cada conjunto, com as linhas de base como réguas.
+
+    Eixo em escala log: cada marca é 10× menor que a anterior. Com muitas
+    gerações, avalia só `max_points` delas, espaçadas por igual.
+    """
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 4))
 
-    best = [g.fitness for g in stats.most_fit_genomes]
-    mean = stats.get_fitness_mean()
-    stdev = stats.get_fitness_stdev()
-    gens = range(len(best))
+    genomes = stats.most_fit_genomes
+    gens = np.unique(np.linspace(0, len(genomes) - 1, min(max_points, len(genomes))).astype(int))
+    for name, window_set in window_sets.items():
+        mse = [
+            predictor_mse(
+                network_predictor(neat.nn.FeedForwardNetwork.create(genomes[g], config)),
+                window_set,
+            )
+            for g in gens
+        ]
+        ax.plot(gens, mse, linewidth=2, label=f"rede: {name}")
 
-    mean_arr = np.array(mean)
-    stdev_arr = np.array(stdev)
+    for (name, value), color in zip(baseline_mse.items(), ["gray", "orange", "green"]):
+        ax.axhline(value, color=color, linestyle="--", linewidth=1, label=name)
 
-    ax.plot(gens, best, "b-", linewidth=2, label="Melhor fitness")
-    ax.plot(gens, mean_arr, "r--", linewidth=1.5, label="Fitness médio")
-    ax.fill_between(
-        gens,
-        mean_arr - stdev_arr,
-        mean_arr + stdev_arr,
-        alpha=0.15,
-        color="red",
-        label="±1 desvio padrão",
-    )
+    ax.set_yscale("log")
     ax.set_xlabel("Geração")
-    ax.set_ylabel("Fitness  [1 / (1 + MSE)]")
-    ax.set_title("Fitness ao longo do treino")
-    ax.legend()
-    ax.grid(True, alpha=0.3)
-    ax.set_ylim(bottom=0)
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set_ylabel("MSE (menor é melhor)")
+    ax.set_title("Erro do melhor genoma de cada geração")
+    ax.legend(fontsize=8)
+    ax.grid(True, alpha=0.3, which="both")
     return ax
 
 
@@ -58,7 +71,7 @@ def plot_species(
     stats: neat.StatisticsReporter,
     ax: Axes | None = None,
 ) -> Axes:
-    """Plota o número de espécies por geração (gráfico de área empilhada)."""
+    """Tamanho de cada espécie por geração (área empilhada: a altura total é a população)."""
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 4))
 
@@ -70,7 +83,7 @@ def plot_species(
     n_gens = len(species_sizes)
     n_species = max(len(s) for s in species_sizes)
 
-    # Preenche com zeros para espécies que surgiram/desapareceram
+    # Cada espécie ocupa uma coluna; zero nas gerações em que ela não existe.
     matrix = np.zeros((n_gens, n_species))
     for g, sizes in enumerate(species_sizes):
         for s, count in enumerate(sizes):
@@ -80,19 +93,36 @@ def plot_species(
     colors = plt.cm.tab20(np.linspace(0, 1, n_species))
     ax.stackplot(gens, matrix.T, colors=colors, alpha=0.8)
     ax.set_xlabel("Geração")
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     ax.set_ylabel("Indivíduos por espécie")
-    ax.set_title("Distribuição de espécies ao longo do treino")
+    ax.set_title("Espécies ao longo do treino")
     ax.grid(True, alpha=0.3, axis="y")
     return ax
 
 
-def plot_training_summary(stats: neat.StatisticsReporter) -> Figure:
-    """Figura com fitness e espécies lado a lado."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 5))
-    plot_fitness(stats, ax=ax1)
-    plot_species(stats, ax=ax2)
-    fig.tight_layout()
-    return fig
+def plot_complexity(
+    stats: neat.StatisticsReporter,
+    ax: Axes | None = None,
+) -> Axes:
+    """Neurônios ocultos e conexões ativas do melhor genoma de cada geração."""
+    if ax is None:
+        _, ax = plt.subplots(figsize=(10, 4))
+
+    genomes = stats.most_fit_genomes
+    gens = range(len(genomes))
+    # A saída também é um nó do genoma; os ocultos são o resto.
+    hidden = [len(g.nodes) - 1 for g in genomes]
+    connections = [sum(1 for c in g.connections.values() if c.enabled) for g in genomes]
+
+    ax.plot(gens, connections, linewidth=2, label="conexões ativas")
+    ax.plot(gens, hidden, linewidth=2, label="neurônios ocultos")
+    ax.set_xlabel("Geração")
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set_ylabel("Quantidade")
+    ax.set_title("Tamanho do melhor genoma")
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+    return ax
 
 
 # ---------------------------------------------------------------------------
@@ -229,74 +259,90 @@ def draw_network(
 
 
 # ---------------------------------------------------------------------------
-# Gráfico de predição vs. real
+# Pesos, previsão e extrapolação
 # ---------------------------------------------------------------------------
 
 
-def plot_prediction(
-    net: neat.nn.FeedForwardNetwork,
+def plot_window_weights(
+    weights: dict[str, np.ndarray],
+    ax: Axes | None = None,
+) -> Axes:
+    """Barras com o peso de cada posição da janela, um grupo de barras por preditor."""
+    if ax is None:
+        _, ax = plt.subplots(figsize=(10, 4))
+
+    n = len(next(iter(weights.values())))
+    width = 0.8 / len(weights)
+    positions = np.arange(n)
+    for i, (name, w) in enumerate(weights.items()):
+        ax.bar(positions + i * width - 0.4 + width / 2, w, width, label=name)
+
+    ax.set_xticks(positions, [f"y[n-{n - 1 - p}]" if p < n - 1 else "y[n]" for p in positions])
+    ax.axhline(0, color="black", linewidth=0.8)
+    ax.set_xlabel("Posição na janela (mais antigo → mais recente)")
+    ax.set_ylabel("Peso na escala original")
+    ax.set_title("Quanto cada valor da janela pesa na previsão")
+    ax.legend()
+    ax.grid(True, alpha=0.3, axis="y")
+    return ax
+
+
+def plot_one_step_errors(
+    predictors: dict[str, WindowPredictor],
     sequence: SequenceSample,
     window_size: int,
     ax: Axes | None = None,
 ) -> Axes:
-    """Plota valores reais vs. previstos um passo à frente, sempre a partir de valores reais."""
+    """Erro de cada previsão um passo à frente ao longo da sequência, em desvios da janela."""
     if ax is None:
         _, ax = plt.subplots(figsize=(12, 4))
 
-    y = sequence.y_values
-    predicted: list[float] = []
-    for i in range(len(y) - window_size):
-        window_norm, mean, std = normalize_window(y[i : i + window_size])
-        predicted.append(net.activate(window_norm.tolist())[0] * std + mean)
+    steps = range(window_size, len(sequence.y_values))
+    for name, predict in predictors.items():
+        # O piso evita log(0) quando a previsão é exata.
+        errors = np.maximum(one_step_errors(predict, sequence.y_values, window_size), 1e-12)
+        ax.plot(steps, errors, linewidth=1.5, label=name)
 
-    actual_arr = y[window_size:]
-    predicted_arr = np.array(predicted)
-    mse = float(np.mean((actual_arr - predicted_arr) ** 2))
-
-    indices = range(window_size, len(y))
-    ax.plot(range(len(y)), y, "k-", alpha=0.3, label="Sequência completa")
-    ax.plot(indices, actual_arr, "b-", linewidth=1.5, label="Real")
-    ax.plot(indices, predicted_arr, "r--", linewidth=1.5, label="Previsto")
-    ax.set_xlabel("Passo")
-    ax.set_ylabel("Valor")
-    ax.set_title(f"{sequence.function_name}  |  MSE na escala original = {mse:.4g}")
-    ax.legend()
-    ax.grid(True, alpha=0.3)
+    ax.set_yscale("log")
+    ax.set_xlabel("Passo previsto")
+    ax.set_ylabel("Erro (desvios da janela)")
+    ax.set_title(sequence.function_name)
+    ax.legend(fontsize=8)
+    ax.grid(True, alpha=0.3, which="both")
     return ax
 
 
 def plot_extrapolation(
-    net: neat.nn.FeedForwardNetwork,
+    predictors: dict[str, WindowPredictor],
     sequence: SequenceSample,
+    n_known: int,
     window_size: int,
-    n_extra: int = 10,
     ax: Axes | None = None,
 ) -> Axes:
-    """Plota a sequência conhecida + extrapolação além dos dados de treino.
+    """Cada preditor continua a sequência sozinho a partir dos `n_known` primeiros valores.
 
-    Mostra até onde a rede consegue extrapolar sem ver novos valores reais.
+    A parte da sequência depois de `n_known` é a continuação real, para comparar.
+    O eixo vertical acompanha a sequência real: um preditor que explode sai do quadro.
     """
     if ax is None:
         _, ax = plt.subplots(figsize=(12, 4))
 
     y = sequence.y_values
-    extra = predict_sequence(net, y, window_size, n_steps=n_extra)
+    known, future = y[:n_known], y[n_known:]
+    future_steps = range(n_known, len(y))
 
-    n = len(y)
-    ax.plot(range(n), y, "b-", linewidth=1.5, label="Sequência conhecida")
-    ax.plot(
-        range(n, n + n_extra),
-        extra,
-        "r--",
-        linewidth=1.5,
-        marker="o",
-        markersize=4,
-        label=f"Extrapolação ({n_extra} passos)",
-    )
-    ax.axvline(x=n - 0.5, color="gray", linestyle=":", alpha=0.7)
+    ax.plot(range(n_known), known, "k-", linewidth=1.5, label="conhecido")
+    ax.plot(future_steps, future, "k:", linewidth=1.5, label="continuação real")
+    for name, predict in predictors.items():
+        extra = predict_sequence(predict, known, window_size, n_steps=len(future))
+        ax.plot(future_steps, extra, "--", marker="o", markersize=3, linewidth=1.2, label=name)
+
+    span = float(y.max() - y.min()) or 1.0
+    ax.set_ylim(y.min() - 0.3 * span, y.max() + 0.3 * span)
+    ax.axvline(x=n_known - 0.5, color="gray", linestyle=":", alpha=0.7)
     ax.set_xlabel("Passo")
     ax.set_ylabel("Valor")
-    ax.set_title(f"Extrapolação — {sequence.function_name}")
-    ax.legend()
+    ax.set_title(sequence.function_name)
+    ax.legend(fontsize=8)
     ax.grid(True, alpha=0.3)
     return ax

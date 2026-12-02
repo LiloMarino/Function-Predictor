@@ -15,7 +15,7 @@ from function_predictor.neat_core.evaluator import WindowPredictor
 # Coeficientes da recorrência Δ⁵y = 0, aplicados do valor mais antigo ao mais recente:
 # y[n+1] = y[n-4] - 5·y[n-3] + 10·y[n-2] - 10·y[n-1] + 5·y[n].
 # Ela é exata para qualquer polinômio de grau ≤ 4 com x em passo constante.
-_FINITE_DIFFERENCE_4 = np.array([1.0, -5.0, 10.0, -10.0, 5.0])
+FINITE_DIFFERENCE_4_WEIGHTS = np.array([1.0, -5.0, 10.0, -10.0, 5.0])
 
 
 def last_value(window: np.ndarray) -> float:
@@ -30,7 +30,7 @@ def linear_trend(window: np.ndarray) -> float:
 
 def finite_difference_4(window: np.ndarray) -> float:
     """Prolonga o polinômio de grau 4 que passa pelos 5 últimos valores."""
-    return float(_FINITE_DIFFERENCE_4 @ window[-5:])
+    return float(FINITE_DIFFERENCE_4_WEIGHTS @ window[-5:])
 
 
 BASELINES: dict[str, WindowPredictor] = {

@@ -117,7 +117,7 @@ def evaluate_genome(
 
 
 def predict_sequence(
-    net: neat.nn.FeedForwardNetwork,
+    predict: WindowPredictor,
     y_known: np.ndarray,
     size: int,
     n_steps: int = 1,
@@ -131,8 +131,41 @@ def predict_sequence(
 
     for _ in range(n_steps):
         window_norm, mean, std = normalize_window(np.array(history[-size:]))
-        pred = net.activate(window_norm.tolist())[0] * std + mean
+        pred = predict(window_norm) * std + mean
         predictions.append(pred)
         history.append(pred)
 
     return np.array(predictions)
+
+
+def one_step_errors(predict: WindowPredictor, y: np.ndarray, size: int) -> np.ndarray:
+    """Erro absoluto de cada previsão um passo à frente, em desvios-padrão da janela."""
+    errors: list[float] = []
+    for i in range(len(y) - size):
+        window_norm, mean, std = normalize_window(y[i : i + size])
+        errors.append(abs(predict(window_norm) - (float(y[i + size]) - mean) / std))
+    return np.array(errors)
+
+
+def linear_window_weights(genome: neat.DefaultGenome, config: neat.Config) -> np.ndarray | None:
+    """Pesos equivalentes da rede sobre a janela na escala original, do valor mais antigo ao mais recente.
+
+    Uma rede sem neurônio oculto, com saída identity e agregação sum, prevê
+    p = bias + response·Σ wᵢ·zᵢ, com zᵢ = (yᵢ − média)/desvio. Desfazendo a
+    normalização: y_previsto = Σ eᵢ·yᵢ + bias·desvio, com
+    eᵢ = response·wᵢ + (1 − response·Σw)/n. Os eᵢ somam 1 e se comparam direto
+    com os coeficientes das linhas de base. Para outras redes, retorna None.
+    """
+    gc = config.genome_config
+    output_key = gc.output_keys[0]
+    output = genome.nodes[output_key]
+    has_hidden = any(k not in gc.output_keys for k in genome.nodes)
+    if has_hidden or output.activation != "identity" or output.aggregation != "sum":
+        return None
+
+    raw = np.zeros(gc.num_inputs)
+    for (src, dst), conn in genome.connections.items():
+        if conn.enabled and dst == output_key:
+            # As entradas têm chaves -1, -2, …, -n, na ordem da janela.
+            raw[-src - 1] += output.response * conn.weight
+    return raw + (1 - raw.sum()) / gc.num_inputs
