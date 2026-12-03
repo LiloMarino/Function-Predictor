@@ -29,11 +29,13 @@ DATASET_PATH = BENCH_DIR / "data" / "next_value.npz"
 RESULTS_DIR = BENCH_DIR / "results"
 
 # Tetos fixos que o TensorNEAT exige; o neat-python cresce sem limite. Nós e
-# conexões começam nos valores padrão do TensorNEAT. Com população 1.000 o
-# neat-python chega a 50 espécies em 100 gerações.
+# conexões começam nos valores padrão do TensorNEAT. Com as vagas de espécie
+# cheias, o TensorNEAT põe todo genoma sem espécie na última delas, e o custo de
+# cada geração cresce com o teto de espécies: a comparação justa com o neat-python
+# usa um teto do tamanho das espécies que ele forma na mesma população.
 DEFAULT_MAX_NODES = 50
 DEFAULT_MAX_CONNS = 100
-MAX_SPECIES = 100
+DEFAULT_MAX_SPECIES = 400
 
 # As ativações do neat-python, com os mesmos cortes e escalas do neat.activations.
 ACT.add_func("neat_tanh", lambda z: jnp.tanh(jnp.clip(2.5 * z, -60.0, 60.0)))
@@ -76,7 +78,7 @@ class WindowFit(FuncFit):
 
 
 # Espelho do config/neat.cfg, chave a chave onde o TensorNEAT tem equivalente.
-def build_algorithm(pop: int, pop_batch_size: int | None, max_nodes: int, max_conns: int) -> NEAT:
+def build_algorithm(pop: int, pop_batch_size: int | None, max_nodes: int, max_conns: int, max_species: int) -> NEAT:
     genome = DefaultGenome(
         num_inputs=10,
         num_outputs=1,
@@ -112,7 +114,7 @@ def build_algorithm(pop: int, pop_batch_size: int | None, max_nodes: int, max_co
     return NEAT(
         genome=genome,
         pop_size=pop,
-        species_size=MAX_SPECIES,
+        species_size=max_species,
         max_stagnation=30,
         species_elitism=2,
         genome_elitism=2,
@@ -138,10 +140,11 @@ def main() -> None:
     parser.add_argument("--pop-batch-size", type=int, help="avalia a população em lotes, para caber na memória da GPU")
     parser.add_argument("--max-nodes", type=int, default=DEFAULT_MAX_NODES, help="teto de nós por rede, entradas incluídas")
     parser.add_argument("--max-conns", type=int, default=DEFAULT_MAX_CONNS, help="teto de conexões por rede")
+    parser.add_argument("--max-species", type=int, default=DEFAULT_MAX_SPECIES, help="teto de espécies")
     args = parser.parse_args()
 
     data = np.load(DATASET_PATH)
-    algorithm = build_algorithm(args.pop, args.pop_batch_size, args.max_nodes, args.max_conns)
+    algorithm = build_algorithm(args.pop, args.pop_batch_size, args.max_nodes, args.max_conns, args.max_species)
     pipeline = Pipeline(
         algorithm,
         WindowFit(data["train_windows"], data["train_targets"]),
@@ -180,6 +183,7 @@ def main() -> None:
         "pop_batch_size": args.pop_batch_size,
         "max_nodes": args.max_nodes,
         "max_conns": args.max_conns,
+        "max_species": args.max_species,
         "device": str(jax.devices()[0]),
         "compile_seconds": compile_seconds,
         "seconds_per_generation": seconds,
@@ -191,7 +195,7 @@ def main() -> None:
     }
 
     RESULTS_DIR.mkdir(exist_ok=True)
-    out = RESULTS_DIR / f"tensorneat_nodes{args.max_nodes}_pop{args.pop}_seed{args.seed}.json"
+    out = RESULTS_DIR / f"tensorneat_nodes{args.max_nodes}_species{args.max_species}_pop{args.pop}_seed{args.seed}.json"
     out.write_text(json.dumps(result, indent=1))
     print(
         f"tensorneat pop {args.pop} seed {args.seed}: compilação {compile_seconds:.1f} s, "

@@ -16,7 +16,7 @@ RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
 def engine_label(result: dict) -> str:
     if result["engine"] == "tensorneat":
-        return f"TensorNEAT (teto {result['max_nodes']} nós)"
+        return f"TensorNEAT (teto {result['max_nodes']} nós, {result['max_species']} espécies)"
     return "neat-python"
 
 
@@ -38,7 +38,8 @@ def main() -> None:
         mse = " · ".join(f"{r['best_test_mse']:.4f}" for r in results)
         species = " · ".join(str(r["species_per_generation"][-1]) for r in results)
         size = " · ".join(f"{r['best_nodes']}/{r['best_enabled_conns']}" for r in results)
-        print(f"| {label} | {pop:,} | {medians} | {compile_s} | {mse} | {species} | {size} |".replace(",", "."))
+        pop_text = f"{pop:,}".replace(",", ".")
+        print(f"| {label} | {pop_text} | {medians} | {compile_s} | {mse} | {species} | {size} |")
 
     largest = [
         (r["pop"], r["seed"], r["largest_final_nodes"], r["largest_final_conns"])

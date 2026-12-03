@@ -215,5 +215,6 @@
  "best_train_mse": 0.020481636747717857,
  "best_test_mse": 0.01702733337879181,
  "best_nodes": 10,
- "best_enabled_conns": 19
+ "best_enabled_conns": 19,
+ "max_species": 100
 }
