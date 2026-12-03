@@ -439,11 +439,11 @@ Cada receita muda uma coisa de cada vez. Rode com a mesma `seed` para comparar c
 | Experimento | O que mudar | O que observar |
 |---|---|---|
 | Janela menor | `num_inputs = 5` no cfg | Os polinômios ainda cabem (a recorrência usa 5 valores). As senoides ficam com menos informação para estimar a frequência. |
-| Janela maior | `num_inputs = 20` e `N_POINTS = 60` em `experiment_a.py` | Mais contexto para as senoides, mais conexões para o NEAT afinar. |
-| Só senoides | passar `TRIGONOMETRIC` em vez de `ALL_FUNCTIONS` em `build_train_sequences` (`experiment_a.py`) e treinar com `--run trig` | O treino foca no único caso em que a rede pode bater o filtro. A tabela de teste mostra se ela bate. |
+| Janela maior | `num_inputs = 20` e `N_POINTS = 60` em `next_value.py` | Mais contexto para as senoides, mais conexões para o NEAT afinar. |
+| Só senoides | passar `TRIGONOMETRIC` em vez de `ALL_FUNCTIONS` em `build_train_sequences` (`next_value.py`) e treinar com `--run trig` | O treino foca no único caso em que a rede pode bater o filtro. A tabela de teste mostra se ela bate. |
 | Frequências mais altas | `"b": (0.5, 2.5)` em sine/cosine nas faixas de parâmetro | Com b perto de π, um período cabe em 2 pontos e a sequência fica quase aleatória para a rede. |
 | Mais diversidade | `compatibility_threshold` 2,0 a 2,2 | Mais espécies, crescimento mais lento, chance maior de redes diferentes. |
 | Busca gulosa | `compatibility_threshold` 2,8 | Menos espécies, afinação rápida de redes pequenas (ver a calibração da seção 3.6). |
 | População maior | `pop_size = 600` | Mais exploração por geração. O tempo por geração dobra. |
 | Sem multiplicação | `aggregation_options = sum` | Mostra quanto do ganho nas senoides vem do `product`. |
-| Continuar um treino | rodar `uv run train-a` de novo (ou `uv run train-a --run <nome>`) | O treino segue da última geração completa, com os valores do cfg atual. O estado é salvo a cada geração em `runs/a/<nome>/state.pkl`. |
+| Continuar um treino | rodar `uv run train-next-value` de novo (ou `uv run train-next-value --run <nome>`) | O treino segue da última geração completa, com os valores do cfg atual. O estado é salvo a cada geração em `runs/next_value/<nome>/state.pkl`. |

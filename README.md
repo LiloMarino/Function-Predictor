@@ -9,7 +9,7 @@ Saída esperada: 121
 
 A rede vê só a janela de valores e nunca a fórmula. O NEAT evolui ao mesmo tempo os pesos e a forma da rede (quantos neurônios, quais ligações), começando de redes mínimas.
 
-## Experimento atual: janela → próximo valor (A)
+## Experimento atual: janela → próximo valor
 
 - **Janela:** 10 valores consecutivos (`num_inputs` em `config/neat.cfg`), normalizados pela média e pelo desvio-padrão da própria janela.
 - **Alvo:** o 11º valor, na mesma escala.
@@ -38,17 +38,17 @@ uv sync                    # cria o .venv com Python 3.13 e instala o pacote em 
 **1. Treinar no terminal.** O console mostra cada geração: fitness, espécies e tempo.
 
 ```bash
-uv run train-a                       # treina até o Ctrl+C ou até o fitness_threshold do cfg
-uv run train-a --generations 100     # roda mais 100 gerações e para
-uv run train-a --run trig            # outro treino, em outra pasta
+uv run train-next-value                   # treina até o Ctrl+C ou até o fitness_threshold do cfg
+uv run train-next-value --generations 100 # roda mais 100 gerações e para
+uv run train-next-value --run trig        # outro treino, em outra pasta
 ```
 
-O estado inteiro (população, espécies, sorteios, histórico e melhor genoma) é salvo a cada geração em `runs/a/<run>/state.pkl`. `Ctrl+C` pausa, e rodar o mesmo comando de novo continua da última geração completa, inclusive depois de desligar o PC. Pausar e continuar dá exatamente o mesmo treino que rodar direto.
+O estado inteiro (população, espécies, sorteios, histórico e melhor genoma) é salvo a cada geração em `runs/next_value/<run>/state.pkl`. `Ctrl+C` pausa, e rodar o mesmo comando de novo continua da última geração completa, inclusive depois de desligar o PC. Pausar e continuar dá exatamente o mesmo treino que rodar direto.
 
 **2. Analisar no notebook.** O notebook não treina: carrega o estado salvo e faz os gráficos.
 
 ```bash
-uv run jupyter notebook    # abre o notebooks/a_next_value.ipynb
+uv run jupyter notebook    # abre o notebooks/next_value.ipynb
 ```
 
 Rode a célula **Setup** (ela escolhe o treino em `RUN`) e depois qualquer seção, na ordem que quiser.
@@ -65,21 +65,21 @@ uv run pyright
 ```text
 config/neat.cfg                  configuração do NEAT (explicada na aula)
 docs/NEAT_GUIDE.md               a aula
-notebooks/a_next_value.ipynb     análise de um treino do experimento A (só carrega, não treina)
+notebooks/next_value.ipynb       análise de um treino (só carrega, não treina)
 src/function_predictor/
   generators/                    as famílias de funções
   datasets.py                    sequências e dataset balanceado por função
   baselines.py                   preditores fixos de comparação
-  experiment_a.py                dados do experimento A e o comando `train-a`
+  next_value.py                  dados do experimento e o comando `train-next-value`
   neat_core/
     evaluator.py                 janelas, normalização, MSE e fitness
     trainer.py                   treino paralelo, salvar e retomar o estado a cada geração
     visualizer.py                gráficos de evolução, pesos, erro, extrapolação e topologia
-runs/a/<run>/state.pkl           estado de cada treino (fora do git)
+runs/next_value/<run>/state.pkl  estado de cada treino (fora do git)
 ```
 
 ## Roteiro
 
-1. **A. Janela → próximo valor** (NEAT): atual.
-2. **B. Aproximar f(x):** uma rede por função, com entrada x e saída f(x). Mostra o teorema da aproximação universal na prática: uma rede acerta bem dentro do intervalo em que foi treinada e erra fora dele, porque aprende a forma da curva, não a fórmula.
-3. **C. Descobrir a fórmula** (regressão simbólica, ex.: [PySR](https://github.com/MilesCranmer/PySR)): a busca devolve uma expressão como `3x² + 1`, que resolve A e B de forma exata, desde que a fórmula real caiba no vocabulário de operações da busca.
+1. **Janela → próximo valor** (NEAT): atual.
+2. **Aproximar f(x):** uma rede por função, com entrada x e saída f(x). Mostra o teorema da aproximação universal na prática: uma rede acerta bem dentro do intervalo em que foi treinada e erra fora dele, porque aprende a forma da curva, não a fórmula.
+3. **Descobrir a fórmula** (regressão simbólica, ex.: [PySR](https://github.com/MilesCranmer/PySR)): a busca devolve uma expressão como `3x² + 1`, que resolve os dois anteriores de forma exata, desde que a fórmula real caiba no vocabulário de operações da busca.

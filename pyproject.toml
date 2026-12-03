@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
-train-a = "function_predictor.experiment_a:main"
+train-next-value = "function_predictor.next_value:main"
 
 [dependency-groups]
 dev = [

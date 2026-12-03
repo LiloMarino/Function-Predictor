@@ -1,10 +1,10 @@
-"""Experimento A: janela → próximo valor.
+"""Experimento "próximo valor": a rede vê uma janela da sequência e prevê o valor seguinte.
 
 Os dados de treino e de teste do experimento e a linha de comando do treino:
 
-    uv run train-a                       # treina até o Ctrl+C ou o fitness_threshold
-    uv run train-a --generations 100     # roda mais 100 gerações e para
-    uv run train-a --run trig            # outro treino, em outra pasta
+    uv run train-next-value                    # treina até o Ctrl+C ou o fitness_threshold
+    uv run train-next-value --generations 100  # roda mais 100 gerações e para
+    uv run train-next-value --run trig         # outro treino, em outra pasta
 
 Um treino que já tem estado salvo continua de onde parou.
 """
@@ -27,7 +27,7 @@ from function_predictor.datasets import (
 )
 from function_predictor.neat_core.trainer import load_state, run_training
 
-RUNS_A_DIR = RUNS_DIR / "a"
+NEXT_VALUE_RUNS_DIR = RUNS_DIR / "next_value"
 DEFAULT_RUN = "main"
 
 N_POINTS = 40
@@ -63,15 +63,15 @@ def build_test_sequences(n_points: int = N_POINTS) -> list[SequenceSample]:
 
 
 def run_state_path(run: str = DEFAULT_RUN) -> Path:
-    return RUNS_A_DIR / run / "state.pkl"
+    return NEXT_VALUE_RUNS_DIR / run / "state.pkl"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="train-a",
-        description="Treina o NEAT do experimento A, salvando o estado a cada geração.",
+        prog="train-next-value",
+        description="Treina o NEAT que prevê o próximo valor, salvando o estado a cada geração.",
     )
-    parser.add_argument("--run", default=DEFAULT_RUN, help="nome do treino (pasta em runs/a/)")
+    parser.add_argument("--run", default=DEFAULT_RUN, help="nome do treino (pasta em runs/next_value/)")
     parser.add_argument(
         "--generations", type=int, help="gerações a rodar nesta sessão (padrão: até o Ctrl+C)"
     )
