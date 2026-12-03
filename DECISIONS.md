@@ -2,7 +2,7 @@
 
 Companion do [ROADMAP.md](ROADMAP.md). Aqui mora o porquê: as necessidades (`N#`) e as decisões que valem para o projeto inteiro (`D#`). O que construir, em que ordem e em que estado mora no ROADMAP, nos itens (`F#`) e marcos (`M#`). Os dois documentos concordam sempre sobre IDs e status de `D#`; o ROADMAP é gerado por script.
 
-**Última mudança:** F1 (avaliador vetorizado) concluído; D1 segue em aberto até o benchmark F3.
+**Última mudança:** EvoX descartado (F4): o projeto quer evolução que descubra a topologia; D1 segue em aberto até o benchmark F3.
 
 ## Contexto
 

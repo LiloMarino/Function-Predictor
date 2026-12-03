@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-03):** F2 ganhou os candidatos: paralelo por lotes, cache da especiação ou o motor de F3.
+> **Última mudança (2026-12-03):** F4 (EvoX) descartado; F5 reformulado para afinar cada genoma durante a evolução.
 
 ## Glossário
 
@@ -16,16 +16,15 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9) | — | — | — |
-| **N2** | — | Rodar evolução de topologia com populações grandes em tempo razoável ⭐ | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4) | — | — | — |
+| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9) | — | — | — |
+| **N2** | — | Rodar evolução de topologia com populações grandes em tempo razoável ⭐ | — | [F1](#f1), [F2](#f2), [F3](#f3) | — | — | — |
 | **N3** | — | Saber se uma rede aproxima f(x) dentro e fora do intervalo de treino | — | [F11](#f11) | — | — | — |
 | **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | [F12](#f12) | — | — | — |
 | **N5** | — | Acompanhar e entender cada treino | — | [F10](#f10) | — | — | — |
 | **D1** | — | Motor de NEAT para populações grandes | — | [F3](#f3) | — | — | 🔍 |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 | — | — | — | 🔍 |
 | [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | M1 | — | Médio | Bom | ⏳ |
-| [**F4**](#f4) | Spike | EvoX: evoluir só os pesos de uma rede de forma fixa | — | — | — | — | 🔍 |
-| [**F5**](#f5) | Spike | Afinar os pesos do vencedor por gradiente (NEAT acha a forma, o gradiente os pesos) | — | — | Médio | Bom | 💤 |
+| [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | — | — | Médio | Bom | 💤 |
 | [**F6**](#f6) | Spike | Sair do platô: mutação fina × radiação | — | — | Baixo | Bom | 💤 |
 | [**F7**](#f7) | Spike | Treinar só com senoides | — | — | Baixo | Bom | 💤 |
 | [**F8**](#f8) | Spike | Rede que corrige as diferenças finitas (residual) | — | — | Médio | Incerto | 💤 |
@@ -35,11 +34,12 @@
 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (1 item — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (2 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F1**](#f1) | Performance | Avaliador vetorizado: todas as janelas de uma vez | M1 | — | — | — | ✅ |
+| [**F4**](#f4) | Spike | EvoX: evoluir só os pesos de uma rede de forma fixa | — | — | — | — | 🚫 |
 
 </details>
 
@@ -53,7 +53,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 · 2º | 0 | — | — | 🔍 |
 | [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | M1 · 3º | 0 | Médio | Bom | ⏳ |
-| [**F4**](#f4) | Spike | EvoX: evoluir só os pesos de uma rede de forma fixa | — | 0 | — | — | 🔍 |
 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | — | 0 | — | — | 🔍 |
 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | — | 0 | — | — | 🔍 |
 
@@ -81,7 +80,6 @@
 
 | ID | Tipo | Resumo | Serve | Depende de | Destrava | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [**F4**](#f4) | Spike | EvoX: evoluir só os pesos de uma rede de forma fixa | N1, N2 | — | 0 | 🔍 Em avaliação |
 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | N3 | — | 0 | 🔍 Em avaliação |
 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | N4 | — | 0 | 🔍 Em avaliação |
 
@@ -105,7 +103,6 @@ Critério: tempo por geração e MSE de teste do melhor genoma depois de um núm
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Falta |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F2** | Performance | O próximo gargalo depois do avaliador vetorizado | N2 | — | M1 | [F1](#f1) | Perfilar com py-spy a parte fora da avaliação numa geração de 3.000 a 10.000 genomas e escolher entre otimizar o neat-python por dentro (cache de distâncias) ou ficar com o motor que F3 escolher. |
-| **F4** | Spike | EvoX: evoluir só os pesos de uma rede de forma fixa | N1, N2 | — | — | — | Decidir se entra no benchmark F3 como terceira opção, mesmo sem ser NEAT (o EvoX evolui os pesos de uma topologia fixa, não a topologia). |
 | **F11** | Feature | Experimento aproximar f(x) | N3 | — | — | — | Escopo: NEAT ou rede comum treinada por gradiente, quantas funções, e como mostrar o erro dentro e fora do intervalo de treino. |
 | **F12** | Feature | Experimento descobrir a fórmula (regressão simbólica) | N4 | — | — | — | Escolher a ferramenta (PySR é a candidata) e o vocabulário de operações, e decidir se a entrada é a janela de valores ou os pares (x, y). |
 
@@ -113,9 +110,6 @@ Critério: tempo por geração e MSE de teste do melhor genoma depois de um núm
 **F2 — O próximo gargalo depois do avaliador vetorizado.** Com o avaliador de F1, a geração de 3.000 genomas leva 1,17 s: 0,60 s de avaliação e 0,55 s do resto do neat-python (especiação, que compara genomas par a par em Python, e reprodução). Com 1.000: 0,18 s de avaliação e 0,13 s do resto. Acima de 3.000 o resto tende a dominar, porque a especiação cresce com população × espécies.
 
 Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por processo em vez de um genoma por vez, com as janelas carregadas uma vez em cada processo; o `ParallelEvaluator` genoma a genoma ficou mais lento que o serial (população 1.000: 0,57 s contra 0,33 s) e, mesmo perfeito, só acelera a parte da avaliação; (b) otimizar a especiação do neat-python (cache das distâncias entre genomas); (c) ficar com o motor que F3 escolher.
-
-<a id="f4"></a>
-**F4 — EvoX: evoluir só os pesos de uma rede de forma fixa.** O EvoX é um framework de algoritmos evolutivos em GPU (PyTorch desde a versão 1.0, roda com CUDA no Windows), mas não implementa NEAT: ele evolui os pesos de uma rede com forma fixa, com algoritmos como CMA-ES e PSO. O NEAT da mesma família é o TensorNEAT. Como o gargalo achado no treino `main` é justamente afinar pesos, um CMA-ES sobre a soma ponderada da janela pode ir longe aqui. Falta decidir se ele entra no benchmark como comparação de velocidade e qualidade, sabendo que não descobre topologia.
 
 <a id="f11"></a>
 **F11 — Experimento aproximar f(x).** Uma rede por função, com entrada x e saída f(x), treinada num intervalo e testada dentro e fora dele. Ganha módulo e notebook próprios, no mesmo formato do "próximo valor" (comando de treino no terminal, notebook só carrega).
@@ -129,7 +123,7 @@ Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por proces
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F5** | Spike | Afinar os pesos do vencedor por gradiente (NEAT acha a forma, o gradiente os pesos) | N1 | — | — | — | Médio | Baixo | Alto | Bom |
+| **F5** | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | N1 | — | — | — | Médio | Baixo | Alto | Bom |
 | **F6** | Spike | Sair do platô: mutação fina × radiação | N1 | — | — | [F1](#f1) | Baixo | Baixo | Médio | Bom |
 | **F7** | Spike | Treinar só com senoides | N1 | — | — | — | Baixo | Baixo | Médio | Bom |
 | **F8** | Spike | Rede que corrige as diferenças finitas (residual) | N1 | — | — | — | Médio | Médio | Médio | Incerto |
@@ -137,7 +131,7 @@ Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por proces
 | **F10** | Feature | Parar o treino sozinho quando ele estagna | N5 | — | — | — | Baixo | Baixo | Médio | Bom |
 
 <a id="f5"></a>
-**F5 — Afinar os pesos do vencedor por gradiente.** A pergunta: quanto o erro cai se a topologia que o NEAT achou ganha pesos ajustados pela derivada do erro, em vez de sorteados? O vencedor do `main` é linear, e com os mesmos 4 conexões os mínimos quadrados dão MSE 0,0057 contra 0,0114. Plano: converter o genoma num grafo diferenciável (numpy para redes lineares, JAX ou PyTorch para redes com neurônios ocultos), otimizar pesos e bias nas janelas de treino e comparar no teste com o vencedor original e as linhas de base. Pode virar etapa do treino (afinar os melhores de cada geração).
+**F5 — Afinar por gradiente os pesos de cada genoma durante a evolução.** O usuário recusou afinar só o vencedor final: seria escolher a topologia antes de saber se outra, com os pesos também afinados, seria melhor, e usar o conhecimento de que uma rede linear resolve o problema. A versão que fica é geral: cada genoma avaliado ganha alguns passos de gradiente nos próprios pesos antes de receber o fitness, e a busca de topologia continua comparando topologias já afinadas (evolução "lamarckiana" se os pesos afinados voltam ao genoma, "baldwiniana" se só o fitness muda). Plano: grafo do genoma em JAX ou PyTorch (o mesmo formato da avaliação vetorizada), N passos de Adam por genoma, comparação contra o NEAT puro no mesmo número de avaliações e no mesmo tempo de relógio, MSE de teste como critério.
 
 <a id="f6"></a>
 **F6 — Sair do platô: mutação fina × radiação.** O `main` não melhora desde a geração 153. Duas hipóteses opostas, testadas retomando cópias do mesmo estado com o cfg mudado (o cfg é relido a cada retomada): (a) **fina**, `weight_mutate_power` de 0,5 para 0,1 e `weight_max_value` de 30 para 150, para afinar pesos grandes e precisos; (b) **radiação**, população maior e taxas de mutação estrutural mais altas. Critério: MSE de teste depois de 200 gerações, comparado com o `main` continuado sem mudança.
@@ -173,4 +167,9 @@ Limitação: com 3.000 genomas, metade da geração (0,55 s) já é especiação
 
 ## 🚫 Descartado
 
-> Nenhum item neste status.
+| ID | Tipo | Resumo | Serve |
+| --- | --- | --- | --- |
+| **F4** | Spike | EvoX: evoluir só os pesos de uma rede de forma fixa | N1, N2 |
+
+<a id="f4"></a>
+**F4 — Descartado.** 🚫 O usuário quer evolução que descubra a topologia sozinha. O EvoX evolui os pesos de uma rede de forma fixa, escolhida antes por quem treina, que é justamente o que um problema novo não permite saber. Para afinar pesos de forma fixa, o gradiente comum já serve; a parte do EvoX que evolui topologia é o TensorNEAT, já coberto por F3.
