@@ -2,7 +2,7 @@
 
 Companion do [ROADMAP.md](ROADMAP.md). Aqui mora o porquê: as necessidades (`N#`) e as decisões que valem para o projeto inteiro (`D#`). O que construir, em que ordem e em que estado mora no ROADMAP, nos itens (`F#`) e marcos (`M#`). Os dois documentos concordam sempre sobre IDs e status de `D#`; o ROADMAP é gerado por script.
 
-**Última mudança:** EvoX descartado (F4): o projeto quer evolução que descubra a topologia; D1 segue em aberto até o benchmark F3.
+**Última mudança:** D1 decidida: TensorNEAT na GPU, com teto de 400 espécies, a partir do benchmark F3.
 
 ## Contexto
 
@@ -35,8 +35,8 @@ Ver o treino ao vivo, pausar e continuar, ver o DNA vencedor e ler cada métrica
 ## Decisões
 
 ### D1 — Motor de NEAT para populações grandes
-**Status:** 🔍 Em aberto
+**Status:** ✅ Decidida
 
-**Decisão:** em aberto entre o neat-python com o avaliador vetorizado (CPU, Windows) e o TensorNEAT (JAX na GPU, que no Windows só roda dentro do WSL2). O benchmark F3 decide.
-**Por quê:** a escolha vale para todo experimento seguinte com NEAT: muda o formato do genoma, o ambiente (Windows ou WSL) e o tamanho de população viável.
-**Consequências:** trocar para o TensorNEAT implica reescrever treino, salvamento e notebook em cima do formato de genoma dele.
+**Decisão:** TensorNEAT (JAX na GPU, dentro do WSL2), com teto de 400 espécies na população de 10.000. O teto de nós, que conta as 10 entradas, é parâmetro de cada experimento.
+**Por quê:** no benchmark F3 ele roda de 1,2 a 1,6 vez mais rápido que o neat-python com especiação parecida e população 10.000, e a rede em JAX é diferenciável, o que o ajuste de pesos por gradiente (F5) precisa. Em população 1.000 e 3.000 o benchmark mediu só o teto de 100 espécies, em que o neat-python é mais rápido com 50 nós.
+**Consequências:** treino, salvamento e notebook passam para o formato de genoma do TensorNEAT. Os tetos são fixos durante o treino: com as vagas de espécie cheias, os genomas sem espécie vão todos para a última, então o número de espécies é acompanhado e o teto fica acima dele.

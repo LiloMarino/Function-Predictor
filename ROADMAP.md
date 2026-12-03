@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-03):** Registrada a ordem de trabalho: M1 (motores), M2 (gradiente, com a régua antes) e M3 (f(x) e fórmula).
+> **Última mudança (2026-12-03):** Concluído o benchmark de motores (F3) e decidida D1: TensorNEAT; registrada a migração do experimento para ele.
 
 ## Glossário
 
@@ -16,14 +16,12 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F13](#f13) | — | — | — |
-| **N2** | — | Rodar evolução de topologia com populações grandes em tempo razoável ⭐ | — | [F1](#f1), [F2](#f2), [F3](#f3) | — | — | — |
+| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F13](#f13), [F14](#f14) | — | — | — |
+| **N2** | — | Rodar evolução de topologia com populações grandes em tempo razoável ⭐ | — | [F1](#f1), [F2](#f2), [F3](#f3), [F14](#f14) | — | — | — |
 | **N3** | — | Saber se uma rede aproxima f(x) dentro e fora do intervalo de treino | — | [F11](#f11) | — | — | — |
 | **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | [F12](#f12) | — | — | — |
 | **N5** | — | Acompanhar e entender cada treino | — | [F10](#f10) | — | — | — |
-| **D1** | — | Motor de NEAT para populações grandes | — | [F3](#f3) | — | — | 🔍 |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 | — | — | — | 🔍 |
-| [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | M1 | — | Médio | Bom | ⏳ |
 | [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | M2 | — | Médio | Bom | ⏳ |
 | [**F6**](#f6) | Spike | Sair do platô: mutação fina × radiação | — | — | Baixo | Bom | 💤 |
 | [**F7**](#f7) | Spike | Treinar só com senoides | — | — | Baixo | Bom | 💤 |
@@ -33,13 +31,16 @@
 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 | — | — | — | 🔍 |
 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | M3 | — | — | — | 🔍 |
 | [**F13**](#f13) | Spike | Rede grande por gradiente + poda, como régua para o NEAT | M2 | — | Baixo | Bom | ⏳ |
+| [**F14**](#f14) | Manutenção | Migrar o experimento "próximo valor" para o TensorNEAT | M1 | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (2 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (4 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| **D1** | — | Motor de NEAT para populações grandes | — | [F3](#f3), [F5](#f5), [F14](#f14) | — | — | ✅ |
 | [**F1**](#f1) | Performance | Avaliador vetorizado: todas as janelas de uma vez | M1 | — | — | — | ✅ |
+| [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | M1 | — | — | — | ✅ |
 | [**F4**](#f4) | Spike | EvoX: evoluir só os pesos de uma rede de forma fixa | — | — | — | — | 🚫 |
 
 </details>
@@ -53,8 +54,9 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 · 2º | 0 | — | — | 🔍 |
-| [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | M1 · 3º | 1 | Médio | Bom | ⏳ |
+| [**F14**](#f14) | Manutenção | Migrar o experimento "próximo valor" para o TensorNEAT | M1 · 4º | 0 | — | — | 🔍 |
 | [**F13**](#f13) | Spike | Rede grande por gradiente + poda, como régua para o NEAT | M2 · 1º | 0 | Baixo | Bom | ⏳ |
+| [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | M2 · 2º | 0 | Médio | Bom | ⏳ |
 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 · 1º | 0 | — | — | 🔍 |
 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | M3 · 2º | 0 | — | — | 🔍 |
 
@@ -68,13 +70,14 @@
 >
 > **Serve:** N2
 >
-> **Progresso:** 1/3 concluídos
+> **Progresso:** 2/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F1**](#f1) | Performance | Avaliador vetorizado: todas as janelas de uma vez | — | ✅ Concluído |
 | 2 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | [F1](#f1) | 🔍 Em avaliação |
-| 3 | [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | [F1](#f1) | ⏳ Pendente |
+| 3 | [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | — | ✅ Concluído |
+| 4 | [**F14**](#f14) | Manutenção | Migrar o experimento "próximo valor" para o TensorNEAT | — | 🔍 Em avaliação |
 
 ### M2 — Pesos afinados por gradiente
 
@@ -108,14 +111,8 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F3** | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | N2 | D1 | M1 | [F1](#f1) | Médio | Médio | Alto | Bom |
-| **F5** | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | N1 | — | M2 | [F3](#f3) | Médio | Baixo | Alto | Bom |
+| **F5** | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | N1 | D1 | M2 | [F3](#f3) | Médio | Baixo | Alto | Bom |
 | **F13** | Spike | Rede grande por gradiente + poda, como régua para o NEAT | N1 | — | M2 | — | Baixo | Baixo | Médio | Bom |
-
-<a id="f3"></a>
-**F3 — Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU.** A pergunta: qual motor roda NEAT com 1.000 a 10.000 indivíduos mais rápido neste problema, e a velocidade custa qualidade? Candidatos: o neat-python com o avaliador de F1 (CPU, Windows) e o TensorNEAT (JAX na GPU, dentro do WSL2, onde o repositório já está clonado). O problema é o mesmo do experimento "próximo valor": as mesmas 6.000 janelas de treino e as 2.400 de teste, exportadas para um arquivo `.npz` que os dois lados leem. O código do benchmark mora em `benchmarks/` neste repositório; o lado do TensorNEAT roda pelo WSL com um ambiente próprio.
-
-Critério: tempo por geração e MSE de teste do melhor genoma depois de um número fixo de gerações, para populações de 1.000, 3.000 e 10.000, com 2 sementes cada. O resultado fecha D1.
 
 <a id="f5"></a>
 **F5 — Afinar por gradiente os pesos de cada genoma durante a evolução.** O usuário recusou afinar só o vencedor final: seria escolher a topologia antes de saber se outra, com os pesos também afinados, seria melhor, e usar o conhecimento de que uma rede linear resolve o problema. A versão que fica é geral: cada genoma avaliado ganha alguns passos de gradiente nos próprios pesos antes de receber o fitness, e a busca de topologia continua comparando topologias já afinadas (evolução "lamarckiana" se os pesos afinados voltam ao genoma, "baldwiniana" se só o fitness muda). Plano: grafo do genoma no motor que o benchmark de motores escolher (JAX no TensorNEAT, PyTorch ou NumPy no neat-python), N passos de Adam por genoma, comparação contra o NEAT puro no mesmo número de avaliações e no mesmo tempo de relógio, MSE de teste como critério. Variante proposta pelo usuário, rodada junto: divisão de trabalho, com o NEAT só na estrutura e o Adam nos pesos. A mutação estrutural sobe (radiação: `conn_add_prob`, `node_add_prob` e as trocas de ativação mais altas), a mutação de peso cai e a população encolhe (300 em vez de 1.000+), porque cada genoma já chega afinado e a população só precisa cobrir formas diferentes. Na lamarckiana, os pesos afinados entram na distância de compatibilidade (termo de peso, coeficiente 0,5), então o número de espécies é acompanhado geração a geração para ver se o Adam fragmenta ou junta espécies.
@@ -132,6 +129,7 @@ Critério: tempo por geração e MSE de teste do melhor genoma depois de um núm
 | **F2** | Performance | O próximo gargalo depois do avaliador vetorizado | N2 | — | M1 | [F1](#f1) | Perfilar com py-spy a parte fora da avaliação numa geração de 3.000 a 10.000 genomas e escolher entre otimizar o neat-python por dentro (cache de distâncias) ou ficar com o motor que F3 escolher. |
 | **F11** | Feature | Experimento aproximar f(x) | N3 | — | M3 | — | Escopo: NEAT ou rede comum treinada por gradiente, quantas funções, e como mostrar o erro dentro e fora do intervalo de treino. |
 | **F12** | Feature | Experimento descobrir a fórmula (regressão simbólica) | N4 | — | M3 | — | Escolher a ferramenta (PySR é a candidata) e o vocabulário de operações, e decidir se a entrada é a janela de valores ou os pares (x, y). |
+| **F14** | Manutenção | Migrar o experimento "próximo valor" para o TensorNEAT | N1, N2 | D1 | M1 | — | Decidir se o treino main (400 gerações em neat-python) continua por um conversor de genomas ou recomeça do zero no TensorNEAT, e se o código do neat-python fica no repositório como comparação. |
 
 <a id="f2"></a>
 **F2 — O próximo gargalo depois do avaliador vetorizado.** Com o avaliador de F1, a geração de 3.000 genomas leva 1,17 s: 0,60 s de avaliação e 0,55 s do resto do neat-python (especiação, que compara genomas par a par em Python, e reprodução). Com 1.000: 0,18 s de avaliação e 0,13 s do resto. Acima de 3.000 o resto tende a dominar, porque a especiação cresce com população × espécies.
@@ -143,6 +141,9 @@ Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por proces
 
 <a id="f12"></a>
 **F12 — Experimento descobrir a fórmula.** Uma busca simbólica que devolve uma expressão para cada sequência e é comparada com a fórmula real e com as redes dos outros experimentos. Ganha módulo e notebook próprios.
+
+<a id="f14"></a>
+**F14 — Migrar o experimento "próximo valor" para o TensorNEAT.** O treino, o salvamento com retomada idêntica ao treino direto e o notebook de análise passam para o formato de genoma do TensorNEAT, rodando no WSL2. O ponto de partida é o `benchmarks/tensorneat_bench.py`, que já tem o problema, as ativações com os cortes do neat-python e o espelho do `neat.cfg`. Os tetos de nós e de espécies viram configuração do experimento, e o treino registra o número de espécies por geração.
 
 ---
 
@@ -178,6 +179,7 @@ Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por proces
 | ID | Tipo | Resumo | Serve | D# | Marco |
 | --- | --- | --- | --- | --- | --- |
 | **F1** | Performance | Avaliador vetorizado: todas as janelas de uma vez | N2 | — | M1 |
+| **F3** | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | N2 | D1 | M1 |
 
 <a id="f1"></a>
 **F1 — Avaliador vetorizado: todas as janelas de uma vez.** `network_predictions` (em `evaluator.py`) calcula cada neurônio sobre as 6.000 janelas de uma vez com numpy, na ordem de `node_evals` do neat-python e com as mesmas fórmulas de ativação (cortes e escalas iguais). O treino passou a avaliar no processo principal: com o avaliador novo, despachar genomas ao `ParallelEvaluator` custava mais que avaliá-los, e empacotar a config para os processos consumia números do contador de neurônios a cada genoma.
@@ -185,6 +187,25 @@ Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por proces
 Medição (skill `performance-tuning`, código antigo num worktree, mediana de 30 gerações, 2 rodadas): por genoma, 12,2 ms → 0,10 ms (118×) nos 700 genomas do treino `main`; por geração, população 300: 0,87–1,05 s (6 núcleos) → 0,094 s (1 núcleo); 1.000: 3,6–4,2 s → 0,32–0,35 s; 3.000: 11,8 s → 1,17 s. Fitness: 693 de 700 genomas idênticos bit a bit, os outros 7 diferem em 1e-16. Pausar e continuar segue idêntico ao treino direto.
 
 Limitação: com 3.000 genomas, metade da geração (0,55 s) já é especiação e reprodução do neat-python, fora do avaliador (F2).
+
+<a id="f3"></a>
+**F3 — Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU.** Mesmas 6.000 janelas de treino e 2.400 de teste, 100 gerações, 2 sementes por configuração; código e resultados em `benchmarks/`. Tempo é a mediana de segundos por geração, e MSE é o erro quadrático médio no teste (menor é melhor), sempre na ordem semente 1 · semente 2.
+
+| Motor | População 1.000 | População 3.000 | População 10.000 |
+| --- | --- | --- | --- |
+| neat-python (CPU, um núcleo) | 0,45 · 0,45 s; MSE 0,0423 · 0,0357 | 3,1 · 3,7 s; MSE 0,0374 · 0,0187 | 39,0 · 42,4 s; MSE 0,0180 · 0,0372 |
+| TensorNEAT, 50 nós, teto de 100 espécies | 1,86 · 1,95 s; MSE 0,0132 · 0,0493 | 5,9 · 6,0 s; MSE 0,0212 · 0,0196 | 19,9 · 20,1 s; MSE 0,0170 · 0,0203 |
+| TensorNEAT, 50 nós, teto de 400 espécies | — | — | 29,4 · 29,3 s; MSE 0,0132 · 0,0149 |
+
+Achados:
+
+- Com especiação parecida (população 10.000), o TensorNEAT leva 46 min nas 100 gerações e o neat-python 54 e 58 min: vantagem de 1,2 a 1,6 vez.
+- O custo por geração do TensorNEAT é quase fixo e cresce com os tetos de nós e de espécies: com 20 nós e 100 espécies, população 10.000 leva 6 s por geração. O do neat-python cresce com o treino, porque a especiação encarece a cada espécie: de 3,8 s (gerações 1–10) para 47 s (91–100).
+- Com as vagas de espécie cheias, o TensorNEAT põe todo genoma sem espécie na última delas. Os tetos de 100 (populações 3.000 e 10.000) e de 400 (população 10.000) foram atingidos; o neat-python formou 101–109 e 351–365 espécies nas mesmas populações.
+- O teto de nós do TensorNEAT conta as 10 entradas. A maior rede final do neat-python tinha 15 nós ocultos e de saída, ou 25 contando as entradas.
+- Qualidade: o teto de 400 deu os dois menores MSE do benchmark, um indício com 2 sementes.
+
+A decisão está em D1.
 
 ---
 
