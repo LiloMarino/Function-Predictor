@@ -72,8 +72,8 @@ src/function_predictor/
   baselines.py                   preditores fixos de comparação
   next_value.py                  dados do experimento e o comando `train-next-value`
   neat_core/
-    evaluator.py                 janelas, normalização, MSE e fitness
-    trainer.py                   treino paralelo, salvar e retomar o estado a cada geração
+    evaluator.py                 janelas, normalização, MSE e fitness (rede calculada em todas as janelas de uma vez)
+    trainer.py                   treino, salvar e retomar o estado a cada geração
     visualizer.py                gráficos de evolução, pesos, erro, extrapolação e topologia
 runs/next_value/<run>/state.pkl  estado de cada treino (fora do git)
 ```

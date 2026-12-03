@@ -75,7 +75,6 @@ def main() -> None:
     parser.add_argument(
         "--generations", type=int, help="gerações a rodar nesta sessão (padrão: até o Ctrl+C)"
     )
-    parser.add_argument("--workers", type=int, help="processos de avaliação (padrão: núcleos)")
     args = parser.parse_args()
 
     state_path = run_state_path(args.run)
@@ -90,7 +89,6 @@ def main() -> None:
         build_train_sequences(),
         state_path,
         n_generations=args.generations,
-        num_workers=args.workers,
     )
     if state is None or state.best_genome is None or state.best_genome.fitness is None:
         return

@@ -13,6 +13,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import neat
+import neat.activations as act
+import neat.aggregations as agg
 import numpy as np
 
 from function_predictor.datasets import SequenceSample
@@ -96,7 +98,53 @@ def mse_by_category(
 
 
 def network_predictor(net: neat.nn.FeedForwardNetwork) -> WindowPredictor:
-    return lambda window_norm: net.activate(window_norm.tolist())[0]
+    return lambda window_norm: float(network_predictions(net, window_norm[np.newaxis, :])[0])
+
+
+# As mesmas fórmulas do neat.activations, com cortes e escalas iguais, aplicadas
+# a um vetor inteiro de uma vez.
+_VECTOR_ACTIVATIONS: dict[Callable[[float], float], Callable[[np.ndarray], np.ndarray]] = {
+    act.identity_activation: lambda z: z,
+    act.tanh_activation: lambda z: np.tanh(np.clip(2.5 * z, -60.0, 60.0)),
+    act.sin_activation: lambda z: np.sin(np.clip(5.0 * z, -60.0, 60.0)),
+    act.gauss_activation: lambda z: np.exp(-5.0 * np.clip(z, -3.4, 3.4) ** 2),
+    act.relu_activation: lambda z: np.where(z > 0.0, z, 0.0),
+    act.sigmoid_activation: lambda z: 1.0 / (1.0 + np.exp(-np.clip(5.0 * z, -60.0, 60.0))),
+    act.clamped_activation: lambda z: np.clip(z, -1.0, 1.0),
+    act.abs_activation: np.abs,
+}
+
+
+def network_predictions(net: neat.nn.FeedForwardNetwork, windows: np.ndarray) -> np.ndarray:
+    """Saída da rede para todas as janelas de uma vez, uma linha de `windows` por janela.
+
+    Repete o FeedForwardNetwork.activate do neat-python nó a nó, na ordem de
+    `node_evals` e somando as entradas na ordem das conexões, então cada previsão
+    é a mesma do activate, a menos do último dígito das funções trigonométricas.
+    """
+    n = windows.shape[0]
+    values: dict[int, np.ndarray] = {key: np.zeros(n) for key in net.output_nodes}
+    for column, key in enumerate(net.input_nodes):
+        values[key] = windows[:, column]
+
+    with np.errstate(over="ignore", invalid="ignore"):
+        for node, act_func, agg_func, bias, response, links in net.node_evals:
+            if agg_func is agg.sum_aggregation:
+                total = np.zeros(n)
+                for source, weight in links:
+                    total = total + values[source] * weight
+            elif agg_func is agg.product_aggregation:
+                total = np.ones(n)
+                for source, weight in links:
+                    total = total * (values[source] * weight)
+            else:
+                stacked = np.array([values[source] * weight for source, weight in links])
+                total = np.array([agg_func(list(column)) for column in stacked.T]) if links else np.full(n, agg_func([]))
+            z = bias + response * total
+            vector_act = _VECTOR_ACTIVATIONS.get(act_func)
+            values[node] = vector_act(z) if vector_act else np.vectorize(act_func, otypes=[float])(z)
+
+    return values[net.output_nodes[0]]
 
 
 def mse_to_fitness(mse: float) -> float:
@@ -113,7 +161,9 @@ def evaluate_genome(
     window_set: WindowSet,
 ) -> float:
     net = neat.nn.FeedForwardNetwork.create(genome, config)
-    return mse_to_fitness(predictor_mse(network_predictor(net), window_set))
+    predictions = network_predictions(net, window_set.windows)
+    with np.errstate(over="ignore", invalid="ignore"):
+        return mse_to_fitness(float(np.mean((predictions - window_set.targets) ** 2)))
 
 
 def predict_sequence(

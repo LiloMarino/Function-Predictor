@@ -5,40 +5,21 @@ from __future__ import annotations
 import os
 import pickle
 import random
-import signal
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import neat
-import numpy as np
 from neat.reporting import BaseReporter
 
 from function_predictor import CONFIG_PATH
 from function_predictor.datasets import SequenceSample
 from function_predictor.neat_core.evaluator import (
-    WindowSet,
     build_window_set,
     evaluate_genome,
     window_size,
 )
-
-# Cada processo de avaliação recebe as janelas uma vez, no initializer do pool,
-# em vez de recebê-las de novo junto com cada genoma.
-_worker_windows = WindowSet(windows=np.empty((0, 0)), targets=np.empty(0))
-
-
-def _init_worker(window_set: WindowSet) -> None:
-    global _worker_windows
-    _worker_windows = window_set
-    # O Ctrl+C chega a todos os processos do console. Só o principal reage a ele:
-    # é quem encerra o pool e mantém o último estado salvo.
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-
-
-def _evaluate_in_worker(genome: neat.DefaultGenome, config: neat.Config) -> float:
-    return evaluate_genome(genome, config, _worker_windows)
 
 
 def load_config(config_path: str | Path = CONFIG_PATH) -> neat.Config:
@@ -154,7 +135,6 @@ def run_training(
     state_path: str | Path,
     config_path: str | Path = CONFIG_PATH,
     n_generations: int | None = None,
-    num_workers: int | None = None,
 ) -> TrainingState | None:
     """Treina a partir do estado em `state_path`, ou do zero se ele não existir.
 
@@ -179,18 +159,17 @@ def run_training(
     population.add_reporter(_StateSaver(state_path, stats, best_genome))
 
     window_set = build_window_set(sequences, window_size(config))
-    evaluator = neat.ParallelEvaluator(
-        num_workers or os.cpu_count() or 1,
-        _evaluate_in_worker,
-        initializer=_init_worker,
-        initargs=(window_set,),
-    )
+
+    # A avaliação roda no processo principal: com o avaliador vetorizado, um
+    # genoma custa décimos de milissegundo, menos que despachá-lo a outro processo.
+    def evaluate_population(genomes: list[tuple[int, neat.DefaultGenome]], config: neat.Config) -> None:
+        for _, genome in genomes:
+            # O neat-python inicia `fitness = None` sem anotação, e o pyright infere o tipo None.
+            genome.fitness = evaluate_genome(genome, config, window_set)  # pyright: ignore[reportAttributeAccessIssue]
+
     try:
-        population.run(evaluator.evaluate, n_generations)
-        evaluator.close()
+        population.run(evaluate_population, n_generations)
     except KeyboardInterrupt:
         print("\nTreino pausado. A geração em andamento foi descartada.")
-        if evaluator.pool is not None:
-            evaluator.pool.terminate()
 
     return load_state(state_path) if state_path.exists() else None
