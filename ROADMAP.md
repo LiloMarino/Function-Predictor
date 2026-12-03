@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-03):** F13 criado: rede grande por gradiente + poda, como régua para o NEAT.
+> **Última mudança (2026-12-03):** Registrada a ordem de trabalho: M1 (motores), M2 (gradiente, com a régua antes) e M3 (f(x) e fórmula).
 
 ## Glossário
 
@@ -24,15 +24,15 @@
 | **D1** | — | Motor de NEAT para populações grandes | — | [F3](#f3) | — | — | 🔍 |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 | — | — | — | 🔍 |
 | [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | M1 | — | Médio | Bom | ⏳ |
-| [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | — | — | Médio | Bom | 💤 |
+| [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | M2 | — | Médio | Bom | ⏳ |
 | [**F6**](#f6) | Spike | Sair do platô: mutação fina × radiação | — | — | Baixo | Bom | 💤 |
 | [**F7**](#f7) | Spike | Treinar só com senoides | — | — | Baixo | Bom | 💤 |
 | [**F8**](#f8) | Spike | Rede que corrige as diferenças finitas (residual) | — | — | Médio | Incerto | 💤 |
 | [**F9**](#f9) | Spike | Confirmar resultados e calibração com várias sementes | — | — | Baixo | Bom | 💤 |
 | [**F10**](#f10) | Feature | Parar o treino sozinho quando ele estagna | — | — | Baixo | Bom | 💤 |
-| [**F11**](#f11) | Feature | Experimento aproximar f(x) | — | — | — | — | 🔍 |
-| [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | — | — | — | — | 🔍 |
-| [**F13**](#f13) | Spike | Rede grande por gradiente + poda, como régua para o NEAT | — | — | Baixo | Bom | 💤 |
+| [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 | — | — | — | 🔍 |
+| [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | M3 | — | — | — | 🔍 |
+| [**F13**](#f13) | Spike | Rede grande por gradiente + poda, como régua para o NEAT | M2 | — | Baixo | Bom | ⏳ |
 
 <details>
 <summary><strong>Concluído / decidido / descartado (2 itens — clique pra expandir)</strong></summary>
@@ -53,9 +53,10 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 · 2º | 0 | — | — | 🔍 |
-| [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | M1 · 3º | 0 | Médio | Bom | ⏳ |
-| [**F11**](#f11) | Feature | Experimento aproximar f(x) | — | 0 | — | — | 🔍 |
-| [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | — | 0 | — | — | 🔍 |
+| [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | M1 · 3º | 1 | Médio | Bom | ⏳ |
+| [**F13**](#f13) | Spike | Rede grande por gradiente + poda, como régua para o NEAT | M2 · 1º | 0 | Baixo | Bom | ⏳ |
+| [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 · 1º | 0 | — | — | 🔍 |
+| [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | M3 · 2º | 0 | — | — | 🔍 |
 
 ---
 
@@ -75,14 +76,31 @@
 | 2 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | [F1](#f1) | 🔍 Em avaliação |
 | 3 | [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | [F1](#f1) | ⏳ Pendente |
 
-### Sem marco
+### M2 — Pesos afinados por gradiente
 
-> Os itens ⏳ e 🔍 que ainda não entraram em nenhum marco, do que mais destrava trabalho para o que menos ("Destrava" é quantos itens em aberto esperam por aquele). É daqui que sai o próximo marco; os 💤 ficam só no kanban.
+> **Objetivo:** Saber quanto o ajuste de pesos por gradiente melhora o NEAT, medido contra uma rede grande treinada por gradiente e podada.
+>
+> **Serve:** N1
+>
+> **Progresso:** 0/2 concluídos
 
-| ID | Tipo | Resumo | Serve | Depende de | Destrava | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| [**F11**](#f11) | Feature | Experimento aproximar f(x) | N3 | — | 0 | 🔍 Em avaliação |
-| [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | N4 | — | 0 | 🔍 Em avaliação |
+| # | ID | Tipo | Resumo | Depende de | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [**F13**](#f13) | Spike | Rede grande por gradiente + poda, como régua para o NEAT | — | ⏳ Pendente |
+| 2 | [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | [F3](#f3) | ⏳ Pendente |
+
+### M3 — Os outros dois experimentos
+
+> **Objetivo:** Aproximar f(x) e descobrir a fórmula, com o motor e o ajuste de pesos que os marcos anteriores escolherem.
+>
+> **Serve:** N3, N4
+>
+> **Progresso:** 0/2 concluídos
+
+| # | ID | Tipo | Resumo | Depende de | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | — | 🔍 Em avaliação |
+| 2 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | — | 🔍 Em avaliação |
 
 ---
 
@@ -91,11 +109,19 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F3** | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | N2 | D1 | M1 | [F1](#f1) | Médio | Médio | Alto | Bom |
+| **F5** | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | N1 | — | M2 | [F3](#f3) | Médio | Baixo | Alto | Bom |
+| **F13** | Spike | Rede grande por gradiente + poda, como régua para o NEAT | N1 | — | M2 | — | Baixo | Baixo | Médio | Bom |
 
 <a id="f3"></a>
 **F3 — Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU.** A pergunta: qual motor roda NEAT com 1.000 a 10.000 indivíduos mais rápido neste problema, e a velocidade custa qualidade? Candidatos: o neat-python com o avaliador de F1 (CPU, Windows) e o TensorNEAT (JAX na GPU, dentro do WSL2, onde o repositório já está clonado). O problema é o mesmo do experimento "próximo valor": as mesmas 6.000 janelas de treino e as 2.400 de teste, exportadas para um arquivo `.npz` que os dois lados leem. O código do benchmark mora em `benchmarks/` neste repositório; o lado do TensorNEAT roda pelo WSL com um ambiente próprio.
 
 Critério: tempo por geração e MSE de teste do melhor genoma depois de um número fixo de gerações, para populações de 1.000, 3.000 e 10.000, com 2 sementes cada. O resultado fecha D1.
+
+<a id="f5"></a>
+**F5 — Afinar por gradiente os pesos de cada genoma durante a evolução.** O usuário recusou afinar só o vencedor final: seria escolher a topologia antes de saber se outra, com os pesos também afinados, seria melhor, e usar o conhecimento de que uma rede linear resolve o problema. A versão que fica é geral: cada genoma avaliado ganha alguns passos de gradiente nos próprios pesos antes de receber o fitness, e a busca de topologia continua comparando topologias já afinadas (evolução "lamarckiana" se os pesos afinados voltam ao genoma, "baldwiniana" se só o fitness muda). Plano: grafo do genoma no motor que o benchmark de motores escolher (JAX no TensorNEAT, PyTorch ou NumPy no neat-python), N passos de Adam por genoma, comparação contra o NEAT puro no mesmo número de avaliações e no mesmo tempo de relógio, MSE de teste como critério. Variante proposta pelo usuário, rodada junto: divisão de trabalho, com o NEAT só na estrutura e o Adam nos pesos. A mutação estrutural sobe (radiação: `conn_add_prob`, `node_add_prob` e as trocas de ativação mais altas), a mutação de peso cai e a população encolhe (300 em vez de 1.000+), porque cada genoma já chega afinado e a população só precisa cobrir formas diferentes. Na lamarckiana, os pesos afinados entram na distância de compatibilidade (termo de peso, coeficiente 0,5), então o número de espécies é acompanhado geração a geração para ver se o Adam fragmenta ou junta espécies.
+
+<a id="f13"></a>
+**F13 — Rede grande por gradiente + poda, como régua para o NEAT.** O caminho oposto ao do NEAT: em vez de começar mínimo e crescer, começa grande e encolhe. A pergunta: uma rede de forma fixa generosa (10-50-50-50-1, tanh nas ocultas, saída identity), treinada por gradiente e depois podada, chega a que MSE de teste e com quantas conexões, comparada com o NEAT? A forma é escolhida "grande o bastante", sem usar o conhecimento de que uma rede linear resolve o problema. Plano: as mesmas janelas do `.npz` do F3; Adam em PyTorch na CPU; 20% das janelas de treino separadas como validação, que decide quando parar cada treino. Poda iterativa por magnitude: zera os 20% menores pesos ainda vivos, retreina e repete até o erro de validação subir mais de 10% sobre o da rede cheia; fica a última rede antes disso. Critério: MSE de teste e número de conexões vivas da rede podada contra o melhor genoma do NEAT (`main`: MSE 0,0114 com 4 conexões) e contra as diferenças finitas (0,0205), com 3 sementes.
 
 ---
 
@@ -104,8 +130,8 @@ Critério: tempo por geração e MSE de teste do melhor genoma depois de um núm
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Falta |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F2** | Performance | O próximo gargalo depois do avaliador vetorizado | N2 | — | M1 | [F1](#f1) | Perfilar com py-spy a parte fora da avaliação numa geração de 3.000 a 10.000 genomas e escolher entre otimizar o neat-python por dentro (cache de distâncias) ou ficar com o motor que F3 escolher. |
-| **F11** | Feature | Experimento aproximar f(x) | N3 | — | — | — | Escopo: NEAT ou rede comum treinada por gradiente, quantas funções, e como mostrar o erro dentro e fora do intervalo de treino. |
-| **F12** | Feature | Experimento descobrir a fórmula (regressão simbólica) | N4 | — | — | — | Escolher a ferramenta (PySR é a candidata) e o vocabulário de operações, e decidir se a entrada é a janela de valores ou os pares (x, y). |
+| **F11** | Feature | Experimento aproximar f(x) | N3 | — | M3 | — | Escopo: NEAT ou rede comum treinada por gradiente, quantas funções, e como mostrar o erro dentro e fora do intervalo de treino. |
+| **F12** | Feature | Experimento descobrir a fórmula (regressão simbólica) | N4 | — | M3 | — | Escolher a ferramenta (PySR é a candidata) e o vocabulário de operações, e decidir se a entrada é a janela de valores ou os pares (x, y). |
 
 <a id="f2"></a>
 **F2 — O próximo gargalo depois do avaliador vetorizado.** Com o avaliador de F1, a geração de 3.000 genomas leva 1,17 s: 0,60 s de avaliação e 0,55 s do resto do neat-python (especiação, que compara genomas par a par em Python, e reprodução). Com 1.000: 0,18 s de avaliação e 0,13 s do resto. Acima de 3.000 o resto tende a dominar, porque a especiação cresce com população × espécies.
@@ -124,16 +150,11 @@ Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por proces
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F5** | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | N1 | — | — | — | Médio | Baixo | Alto | Bom |
 | **F6** | Spike | Sair do platô: mutação fina × radiação | N1 | — | — | [F1](#f1) | Baixo | Baixo | Médio | Bom |
 | **F7** | Spike | Treinar só com senoides | N1 | — | — | — | Baixo | Baixo | Médio | Bom |
 | **F8** | Spike | Rede que corrige as diferenças finitas (residual) | N1 | — | — | — | Médio | Médio | Médio | Incerto |
 | **F9** | Spike | Confirmar resultados e calibração com várias sementes | N1 | — | — | [F1](#f1) | Baixo | Baixo | Médio | Bom |
 | **F10** | Feature | Parar o treino sozinho quando ele estagna | N5 | — | — | — | Baixo | Baixo | Médio | Bom |
-| **F13** | Spike | Rede grande por gradiente + poda, como régua para o NEAT | N1 | — | — | — | Baixo | Baixo | Médio | Bom |
-
-<a id="f5"></a>
-**F5 — Afinar por gradiente os pesos de cada genoma durante a evolução.** O usuário recusou afinar só o vencedor final: seria escolher a topologia antes de saber se outra, com os pesos também afinados, seria melhor, e usar o conhecimento de que uma rede linear resolve o problema. A versão que fica é geral: cada genoma avaliado ganha alguns passos de gradiente nos próprios pesos antes de receber o fitness, e a busca de topologia continua comparando topologias já afinadas (evolução "lamarckiana" se os pesos afinados voltam ao genoma, "baldwiniana" se só o fitness muda). Plano: grafo do genoma em JAX ou PyTorch (o mesmo formato da avaliação vetorizada), N passos de Adam por genoma, comparação contra o NEAT puro no mesmo número de avaliações e no mesmo tempo de relógio, MSE de teste como critério.
 
 <a id="f6"></a>
 **F6 — Sair do platô: mutação fina × radiação.** O `main` não melhora desde a geração 153. Duas hipóteses opostas, testadas retomando cópias do mesmo estado com o cfg mudado (o cfg é relido a cada retomada): (a) **fina**, `weight_mutate_power` de 0,5 para 0,1 e `weight_max_value` de 30 para 150, para afinar pesos grandes e precisos; (b) **radiação**, população maior e taxas de mutação estrutural mais altas. Critério: MSE de teste depois de 200 gerações, comparado com o `main` continuado sem mudança.
@@ -149,9 +170,6 @@ Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por proces
 
 <a id="f10"></a>
 **F10 — Parar o treino sozinho quando ele estagna.** O `train-next-value` passa a aceitar `--patience N`: o treino para, com o estado salvo, depois de N gerações sem o melhor genoma melhorar. Mora no `_StateSaver` do `trainer.py`, que já acompanha o melhor de todas as gerações. O `main` teria parado na geração 253 com `--patience 100`.
-
-<a id="f13"></a>
-**F13 — Rede grande por gradiente + poda, como régua para o NEAT.** O caminho oposto ao do NEAT: em vez de começar mínimo e crescer, começa grande e encolhe. A pergunta: uma rede de forma fixa generosa (10-50-50-50-1, tanh nas ocultas, saída identity), treinada por gradiente e depois podada, chega a que MSE de teste e com quantas conexões, comparada com o NEAT? A forma é escolhida "grande o bastante", sem usar o conhecimento de que uma rede linear resolve o problema. Plano: as mesmas janelas do `.npz` do F3; Adam em PyTorch na CPU; 20% das janelas de treino separadas como validação, que decide quando parar cada treino. Poda iterativa por magnitude: zera os 20% menores pesos ainda vivos, retreina e repete até o erro de validação subir mais de 10% sobre o da rede cheia; fica a última rede antes disso. Critério: MSE de teste e número de conexões vivas da rede podada contra o melhor genoma do NEAT (`main`: MSE 0,0114 com 4 conexões) e contra as diferenças finitas (0,0205), com 3 sementes.
 
 ---
 
