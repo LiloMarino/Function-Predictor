@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-03):** F1 concluído: avaliador vetorizado, 118× mais rápido por genoma; F2 atualizado com a medição.
+> **Última mudança (2026-12-03):** F2 ganhou os candidatos: paralelo por lotes, cache da especiação ou o motor de F3.
 
 ## Glossário
 
@@ -111,6 +111,8 @@ Critério: tempo por geração e MSE de teste do melhor genoma depois de um núm
 
 <a id="f2"></a>
 **F2 — O próximo gargalo depois do avaliador vetorizado.** Com o avaliador de F1, a geração de 3.000 genomas leva 1,17 s: 0,60 s de avaliação e 0,55 s do resto do neat-python (especiação, que compara genomas par a par em Python, e reprodução). Com 1.000: 0,18 s de avaliação e 0,13 s do resto. Acima de 3.000 o resto tende a dominar, porque a especiação cresce com população × espécies.
+
+Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por processo em vez de um genoma por vez, com as janelas carregadas uma vez em cada processo; o `ParallelEvaluator` genoma a genoma ficou mais lento que o serial (população 1.000: 0,57 s contra 0,33 s) e, mesmo perfeito, só acelera a parte da avaliação; (b) otimizar a especiação do neat-python (cache das distâncias entre genomas); (c) ficar com o motor que F3 escolher.
 
 <a id="f4"></a>
 **F4 — EvoX: evoluir só os pesos de uma rede de forma fixa.** O EvoX é um framework de algoritmos evolutivos em GPU (PyTorch desde a versão 1.0, roda com CUDA no Windows), mas não implementa NEAT: ele evolui os pesos de uma rede com forma fixa, com algoritmos como CMA-ES e PSO. O NEAT da mesma família é o TensorNEAT. Como o gargalo achado no treino `main` é justamente afinar pesos, um CMA-ES sobre a soma ponderada da janela pode ir longe aqui. Falta decidir se ele entra no benchmark como comparação de velocidade e qualidade, sabendo que não descobre topologia.
