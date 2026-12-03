@@ -425,6 +425,7 @@ flowchart TD
 - **Erro do melhor genoma (MSE, eixo logarítmico):** a linha do melhor deve descer em degraus. Degraus longos e planos são normais (o NEAT procura por tentativa). As linhas tracejadas são as linhas de base no teste: enquanto a rede estiver acima da verde (diferenças finitas), uma fórmula fixa ainda ganha dela. Se a linha de teste sobe enquanto a de treino desce, a rede está decorando o treino.
 - **Espécies:** faixas que nascem, crescem e somem. Uma faixa única ocupando tudo repete o sintoma "1 espécie só".
 - **Tamanho do melhor genoma:** neurônios ocultos e conexões ativas do vencedor de cada geração. Ficar em zero oculto por centenas de gerações quer dizer que a busca está afinando pesos, sem crescer.
+- **DNA vencedor:** o genoma desenhado como rede, com o peso escrito em cada conexão e as entradas sem uso apagadas.
 - **Pesos da janela:** enquanto a rede não tem neurônio oculto, ela é uma soma ponderada da janela, e o gráfico compara esses pesos com os das diferenças finitas (1, −5, 10, −10, 5). Barras coincidentes = a rede redescobriu a recorrência dos polinômios.
 - **Erro de cada previsão:** o erro de cada passo, em desvios-padrão da janela, para a rede e duas linhas de base. Erro concentrado nas senoides é o esperado (seção 5).
 - **Extrapolação:** cada preditor usa as próprias previsões como entrada, e o erro se acumula. A linha pontilhada é a continuação real. Uma rede que acerta o filtro polinomial extrapola polinômios por muitos passos. Nas senoides, a fase costuma escorregar.

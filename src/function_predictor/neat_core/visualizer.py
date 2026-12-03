@@ -134,127 +134,90 @@ def draw_network(
     config: neat.Config,
     genome: neat.DefaultGenome,
     ax: Axes | None = None,
-    node_radius: float = 0.04,
+    node_radius: float = 0.035,
 ) -> Axes:
-    """Desenha a topologia da rede evoluída.
+    """Desenha o genoma como rede: entradas à esquerda, ocultos no meio, saída à direita.
 
-    - Nós de entrada: azul claro (esquerda)
-    - Nós ocultos:    amarelo    (centro)
-    - Nós de saída:   verde claro (direita)
-    - Conexões positivas: azul
-    - Conexões negativas: vermelho
-    - Conexões desabilitadas: cinza tracejado
+    Cada conexão ativa leva o peso escrito nela (azul positivo, vermelho negativo,
+    espessura proporcional ao peso). Entradas que nenhuma conexão ativa usa ficam apagadas.
     """
     gc = config.genome_config
     input_keys: list[int] = gc.input_keys
     output_keys: list[int] = gc.output_keys
-    hidden_keys: list[int] = [
-        k for k in genome.nodes if k not in input_keys and k not in output_keys
-    ]
-
+    hidden_keys = sorted(k for k in genome.nodes if k not in input_keys and k not in output_keys)
     n_in = len(input_keys)
-    n_out = len(output_keys)
-    n_hid = len(hidden_keys)
-
-    # Posições: inputs à esq., hidden no meio, outputs à dir.
-    positions: dict[int, tuple[float, float]] = {}
+    enabled = [cg for cg in genome.connections.values() if cg.enabled]
+    used_inputs = {cg.key[0] for cg in enabled}
 
     def _ys(n: int) -> list[float]:
-        if n == 1:
-            return [0.5]
-        return [i / (n - 1) for i in range(n)]
+        return [0.5] if n == 1 else [1 - i / (n - 1) for i in range(n)]
 
-    for k, y in zip(input_keys, _ys(n_in)):
+    # A entrada -1 é o valor mais antigo da janela e a -n_in o mais recente,
+    # que fica no topo, mais perto do valor previsto.
+    positions: dict[int, tuple[float, float]] = {}
+    for k, y in zip(sorted(input_keys), _ys(n_in)):
         positions[k] = (0.0, y)
-
-    for k, y in zip(output_keys, _ys(n_out)):
+    for k, y in zip(output_keys, _ys(len(output_keys))):
         positions[k] = (1.0, y)
-
-    for k, y in zip(hidden_keys, _ys(max(n_hid, 1))):
+    for k, y in zip(hidden_keys, _ys(max(len(hidden_keys), 1))):
         positions[k] = (0.5, y)
 
-    # Tamanho da figura baseado no número de inputs
-    fig_h = max(5, n_in * 0.7)
     if ax is None:
-        _, ax = plt.subplots(figsize=(10, fig_h))
+        _, ax = plt.subplots(figsize=(10, max(5, n_in * 0.6)))
 
-    # Conexões
-    max_weight = max(
-        (abs(cg.weight) for cg in genome.connections.values()), default=1.0
-    )
-
-    for cg in genome.connections.values():
+    max_weight = max((abs(cg.weight) for cg in enabled), default=1.0)
+    for cg in enabled:
         src, dst = cg.key
-        if src not in positions or dst not in positions:
-            continue
-        x0, y0 = positions[src]
-        x1, y1 = positions[dst]
-        if cg.enabled:
-            color = "#2166ac" if cg.weight > 0 else "#d6604d"
-            lw = 0.5 + 2.5 * abs(cg.weight) / (max_weight + 1e-9)
-            ax.annotate(
-                "",
-                xy=(x1, y1),
-                xytext=(x0, y0),
-                arrowprops=dict(
-                    arrowstyle="-|>",
-                    color=color,
-                    lw=lw,
-                    alpha=0.7,
-                ),
-            )
-        else:
-            ax.plot([x0, x1], [y0, y1], ":", color="gray", lw=0.5, alpha=0.4)
-
-    # Nós
-    node_colors = {
-        "input": "#aec6e8",
-        "hidden": "#ffe599",
-        "output": "#b6d7a8",
-    }
+        (x0, y0), (x1, y1) = positions[src], positions[dst]
+        color = "#2166ac" if cg.weight > 0 else "#d6604d"
+        ax.annotate(
+            "",
+            xy=(x1 - node_radius, y1),
+            xytext=(x0 + node_radius, y0),
+            arrowprops=dict(
+                arrowstyle="-|>", color=color, lw=0.8 + 3 * abs(cg.weight) / max_weight, alpha=0.75
+            ),
+        )
+        tx, ty = x0 + 0.3 * (x1 - x0), y0 + 0.3 * (y1 - y0)
+        ax.text(
+            tx, ty, f"{cg.weight:+.2f}", fontsize=8, color=color, ha="center", va="center",
+            bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85), zorder=5,
+        )
 
     for key, (x, y) in positions.items():
         if key in input_keys:
-            kind = "input"
-            label = f"in{abs(key)}"
+            offset = n_in + key
+            label = "y[n]" if offset == 0 else f"y[n-{offset}]"
+            color, alpha = "#aec6e8", 1.0 if key in used_inputs else 0.25
         elif key in output_keys:
-            kind = "output"
-            label = f"out{key}"
+            node = genome.nodes[key]
+            label = f"saída\n{node.activation}"
+            color, alpha = "#b6d7a8", 1.0
         else:
-            kind = "hidden"
-            label = str(key)
-
-        circle = mpatches.Circle(
-            (x, y),
-            node_radius,
-            color=node_colors[kind],
-            ec="black",
-            linewidth=0.8,
-            zorder=3,
+            node = genome.nodes[key]
+            label = f"{key}\n{node.activation}\n{node.aggregation}"
+            color, alpha = "#ffe599", 1.0
+        ax.add_patch(
+            mpatches.Circle((x, y), node_radius, fc=color, ec="black", lw=0.8, alpha=alpha, zorder=3)
         )
-        ax.add_patch(circle)
-        fontsize = max(5, min(8, 60 // max(n_in, 1)))
-        ax.text(x, y, label, ha="center", va="center", fontsize=fontsize, zorder=4)
+        ax.text(x, y, label, ha="center", va="center", fontsize=7, alpha=max(alpha, 0.5), zorder=4)
 
-    # Legenda
-    legend_handles = [
-        mpatches.Patch(color=node_colors["input"], label="Input"),
-        mpatches.Patch(color=node_colors["hidden"], label="Hidden"),
-        mpatches.Patch(color=node_colors["output"], label="Output"),
-        mlines.Line2D([], [], color="#2166ac", label="Peso positivo"),
-        mlines.Line2D([], [], color="#d6604d", label="Peso negativo"),
-        mlines.Line2D([], [], color="gray", linestyle=":", label="Desabilitada"),
-    ]
-    ax.legend(handles=legend_handles, loc="upper right", fontsize=8)
-
-    ax.set_xlim(-0.15, 1.15)
-    ax.set_ylim(-0.1, 1.1)
+    ax.legend(
+        handles=[
+            mpatches.Patch(color="#aec6e8", label="entrada (valor da janela)"),
+            mpatches.Patch(color="#ffe599", label="neurônio oculto"),
+            mpatches.Patch(color="#b6d7a8", label="saída (previsão de y[n+1])"),
+            mlines.Line2D([], [], color="#2166ac", label="peso positivo"),
+            mlines.Line2D([], [], color="#d6604d", label="peso negativo"),
+        ],
+        loc="lower right",
+        fontsize=8,
+    )
+    ax.set_xlim(-0.12, 1.12)
+    ax.set_ylim(-0.08, 1.08)
     ax.set_aspect("equal")
     ax.axis("off")
-    ax.set_title(
-        f"Topologia — {len(genome.nodes)} nós, "
-        f"{sum(1 for c in genome.connections.values() if c.enabled)} conexões ativas"
-    )
+    ax.set_title(f"Rede vencedora: {len(hidden_keys)} neurônios ocultos, {len(enabled)} conexões ativas")
     return ax
 
 
