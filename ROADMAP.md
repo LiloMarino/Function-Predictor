@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-03):** F4 (EvoX) descartado; F5 reformulado para afinar cada genoma durante a evolução.
+> **Última mudança (2026-12-03):** F13 criado: rede grande por gradiente + poda, como régua para o NEAT.
 
 ## Glossário
 
@@ -16,7 +16,7 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9) | — | — | — |
+| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F13](#f13) | — | — | — |
 | **N2** | — | Rodar evolução de topologia com populações grandes em tempo razoável ⭐ | — | [F1](#f1), [F2](#f2), [F3](#f3) | — | — | — |
 | **N3** | — | Saber se uma rede aproxima f(x) dentro e fora do intervalo de treino | — | [F11](#f11) | — | — | — |
 | **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | [F12](#f12) | — | — | — |
@@ -32,6 +32,7 @@
 | [**F10**](#f10) | Feature | Parar o treino sozinho quando ele estagna | — | — | Baixo | Bom | 💤 |
 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | — | — | — | — | 🔍 |
 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | — | — | — | — | 🔍 |
+| [**F13**](#f13) | Spike | Rede grande por gradiente + poda, como régua para o NEAT | — | — | Baixo | Bom | 💤 |
 
 <details>
 <summary><strong>Concluído / decidido / descartado (2 itens — clique pra expandir)</strong></summary>
@@ -129,6 +130,7 @@ Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por proces
 | **F8** | Spike | Rede que corrige as diferenças finitas (residual) | N1 | — | — | — | Médio | Médio | Médio | Incerto |
 | **F9** | Spike | Confirmar resultados e calibração com várias sementes | N1 | — | — | [F1](#f1) | Baixo | Baixo | Médio | Bom |
 | **F10** | Feature | Parar o treino sozinho quando ele estagna | N5 | — | — | — | Baixo | Baixo | Médio | Bom |
+| **F13** | Spike | Rede grande por gradiente + poda, como régua para o NEAT | N1 | — | — | — | Baixo | Baixo | Médio | Bom |
 
 <a id="f5"></a>
 **F5 — Afinar por gradiente os pesos de cada genoma durante a evolução.** O usuário recusou afinar só o vencedor final: seria escolher a topologia antes de saber se outra, com os pesos também afinados, seria melhor, e usar o conhecimento de que uma rede linear resolve o problema. A versão que fica é geral: cada genoma avaliado ganha alguns passos de gradiente nos próprios pesos antes de receber o fitness, e a busca de topologia continua comparando topologias já afinadas (evolução "lamarckiana" se os pesos afinados voltam ao genoma, "baldwiniana" se só o fitness muda). Plano: grafo do genoma em JAX ou PyTorch (o mesmo formato da avaliação vetorizada), N passos de Adam por genoma, comparação contra o NEAT puro no mesmo número de avaliações e no mesmo tempo de relógio, MSE de teste como critério.
@@ -147,6 +149,9 @@ Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por proces
 
 <a id="f10"></a>
 **F10 — Parar o treino sozinho quando ele estagna.** O `train-next-value` passa a aceitar `--patience N`: o treino para, com o estado salvo, depois de N gerações sem o melhor genoma melhorar. Mora no `_StateSaver` do `trainer.py`, que já acompanha o melhor de todas as gerações. O `main` teria parado na geração 253 com `--patience 100`.
+
+<a id="f13"></a>
+**F13 — Rede grande por gradiente + poda, como régua para o NEAT.** O caminho oposto ao do NEAT: em vez de começar mínimo e crescer, começa grande e encolhe. A pergunta: uma rede de forma fixa generosa (10-50-50-50-1, tanh nas ocultas, saída identity), treinada por gradiente e depois podada, chega a que MSE de teste e com quantas conexões, comparada com o NEAT? A forma é escolhida "grande o bastante", sem usar o conhecimento de que uma rede linear resolve o problema. Plano: as mesmas janelas do `.npz` do F3; Adam em PyTorch na CPU; 20% das janelas de treino separadas como validação, que decide quando parar cada treino. Poda iterativa por magnitude: zera os 20% menores pesos ainda vivos, retreina e repete até o erro de validação subir mais de 10% sobre o da rede cheia; fica a última rede antes disso. Critério: MSE de teste e número de conexões vivas da rede podada contra o melhor genoma do NEAT (`main`: MSE 0,0114 com 4 conexões) e contra as diferenças finitas (0,0205), com 3 sementes.
 
 ---
 
