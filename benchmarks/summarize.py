@@ -24,6 +24,9 @@ def main() -> None:
     runs: dict[tuple[str, int], list[dict]] = defaultdict(list)
     for path in sorted(RESULTS_DIR.glob("*.json")):
         result = json.loads(path.read_text())
+        # A tabela compara motores do NEAT; a régua de rede densa tem relatório próprio
+        if result["engine"] == "dense-prune":
+            continue
         runs[(engine_label(result), result["pop"])].append(result)
 
     print(
