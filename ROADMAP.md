@@ -18,14 +18,12 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F7](#f7), [F8](#f8), [F14](#f14) | — | — | — |
+| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F14](#f14) | — | — | — |
 | **N2** | — | Rodar evolução de topologia com populações grandes em tempo razoável ⭐ | — | [F2](#f2), [F14](#f14) | — | — | — |
 | **N3** | — | Saber se uma rede aproxima f(x) dentro e fora do intervalo de treino | — | [F11](#f11) | — | — | — |
 | **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | [F12](#f12) | — | — | — |
 | **N5** | — | Acompanhar e entender cada treino | — | — | — | — | — |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 | — | — | — | 🔍 |
-| [**F7**](#f7) | Spike | Treinar só com senoides | — | — | Baixo | Bom | ⏳ |
-| [**F8**](#f8) | Spike | Rede que corrige as diferenças finitas (residual) | — | — | Médio | Incerto | ⏳ |
 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 | — | — | — | 🔍 |
 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | M3 | — | — | — | 🔍 |
 | [**F14**](#f14) | Manutenção | Migrar o experimento "próximo valor" para o TensorNEAT | M1 | — | Médio | Bom | 💤 |
@@ -50,8 +48,6 @@
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 · 2º | 0 | — | — | 🔍 |
 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 · 1º | 0 | — | — | 🔍 |
 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | M3 · 2º | 0 | — | — | 🔍 |
-| [**F7**](#f7) | Spike | Treinar só com senoides | — | 0 | Baixo | Bom | ⏳ |
-| [**F8**](#f8) | Spike | Rede que corrige as diferenças finitas (residual) | — | 0 | Médio | Incerto | ⏳ |
 
 ---
 
@@ -85,29 +81,11 @@
 | 1 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | — | 🔍 Em avaliação |
 | 2 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | — | 🔍 Em avaliação |
 
-### Sem marco
-
-> Os itens ⏳ e 🔍 que ainda não entraram em nenhum marco, do que mais destrava trabalho para o que menos ("Destrava" é quantos itens em aberto esperam por aquele). É daqui que sai o próximo marco; os 💤 ficam só no kanban.
-
-| ID | Tipo | Resumo | Serve | Depende de | Destrava | Status |
-| --- | --- | --- | --- | --- | --- | --- |
-| [**F7**](#f7) | Spike | Treinar só com senoides | N1 | — | 0 | ⏳ Pendente |
-| [**F8**](#f8) | Spike | Rede que corrige as diferenças finitas (residual) | N1 | — | 0 | ⏳ Pendente |
-
 ---
 
 ## ⏳ Pendente
 
-| ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F7** | Spike | Treinar só com senoides | N1 | — | — | — | Baixo | Baixo | Médio | Bom |
-| **F8** | Spike | Rede que corrige as diferenças finitas (residual) | N1 | — | — | — | Médio | Médio | Médio | Incerto |
-
-<a id="f7"></a>
-**F7 — Treinar só com senoides.** As diferenças finitas já acertam polinômios, exponencial e log; a rede só tem espaço para ganhar em seno e cosseno. Plano: `build_train_sequences` com `TRIGONOMETRIC`, treino em `--run trig`, e a tabela de teste da seção 2 do notebook restrita às senoides. Critério, medido no treino que o usuário roda: MSE de teste das senoides contra o do `main` (0,027) e o das diferenças finitas (0,082).
-
-<a id="f8"></a>
-**F8 — Rede que corrige as diferenças finitas.** Em vez de prever o próximo valor, a rede prevê a correção a somar à previsão das diferenças finitas de grau 4. Nos polinômios a correção certa é zero, então a rede só precisa aprender algo nas senoides. Plano: alvo da janela vira `alvo − previsão das diferenças finitas` no `build_window_set`, o avaliador soma as duas, e o resto do pipeline fica igual. Critério, medido no treino que o usuário roda: MSE de teste por família contra o `main`.
+> Nenhum item neste status.
 
 ---
 

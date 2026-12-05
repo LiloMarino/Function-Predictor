@@ -82,6 +82,18 @@ Resultado, MSE de teste nas 2.400 janelas (menor é melhor), na ordem semente 1 
 
 **F9 — Descartado.** 🚫 São só treinos com o cfg mudado (--set e --run já cobrem); o usuário roda por conta própria quando quiser, sem código novo.
 
+### F7 · arquivado em 2026-12-05
+
+*Kanban:* Treinar só com senoides · Spike · 🚫 Descartado · atende N1
+
+**F7 — Descartado.** 🚫 O usuário tirou do roadmap os experimentos de treino do próximo valor; o foco passa aos outros dois experimentos (f(x) e fórmula).
+
+### F8 · arquivado em 2026-12-05
+
+*Kanban:* Rede que corrige as diferenças finitas (residual) · Spike · 🚫 Descartado · atende N1
+
+**F8 — Descartado.** 🚫 O usuário tirou do roadmap os experimentos de treino do próximo valor; o foco passa aos outros dois experimentos (f(x) e fórmula).
+
 ## Marcos
 
 ### M2 · arquivado em 2026-12-05
