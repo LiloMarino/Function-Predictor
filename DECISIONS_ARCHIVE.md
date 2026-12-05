@@ -70,6 +70,18 @@ Resultado, MSE de teste nas 2.400 janelas (menor é melhor), na ordem semente 1 
 
 **F4 — Descartado.** 🚫 O usuário quer evolução que descubra a topologia sozinha. O EvoX evolui os pesos de uma rede de forma fixa, escolhida antes por quem treina, que é justamente o que um problema novo não permite saber. Para afinar pesos de forma fixa, o gradiente comum já serve; a parte do EvoX que evolui topologia é o TensorNEAT, já coberto por F3.
 
+### F6 · arquivado em 2026-12-05
+
+*Kanban:* Sair do platô: mutação fina × radiação · Spike · 🚫 Descartado · atende N1
+
+**F6 — Descartado.** 🚫 São só treinos com o cfg mudado (--set e --run já cobrem); o usuário roda por conta própria quando quiser, sem código novo.
+
+### F9 · arquivado em 2026-12-05
+
+*Kanban:* Confirmar resultados e calibração com várias sementes · Spike · 🚫 Descartado · atende N1
+
+**F9 — Descartado.** 🚫 São só treinos com o cfg mudado (--set e --run já cobrem); o usuário roda por conta própria quando quiser, sem código novo.
+
 ## Marcos
 
 ### M2 · arquivado em 2026-12-05
