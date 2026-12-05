@@ -24,16 +24,16 @@
 | **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | [F12](#f12), [F15](#f15) | — | — | — |
 | **N5** | — | Acompanhar e entender cada treino | — | — | — | — | — |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 | — | — | — | 🔍 |
-| [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 | — | Médio | Bom | ⏳ |
 | [**F12**](#f12) | Feature | Busca simbólica (PySR) como método da grade | M3 | — | Médio | Bom | ⏳ |
 | [**F14**](#f14) | Manutenção | Migrar o experimento "próximo valor" para o TensorNEAT | M1 | — | Médio | Bom | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (2 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (3 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **D1** | — | Motor de NEAT para populações grandes | — | [F14](#f14) | — | — | ✅ |
+| [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 | — | — | — | ✅ |
 | [**F15**](#f15) | Feature | Grade problema × método: qualquer problema com qualquer método | M3 | — | — | — | ✅ |
 
 </details>
@@ -47,7 +47,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 · 2º | 0 | — | — | 🔍 |
-| [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 · 2º | 0 | Médio | Bom | ⏳ |
 | [**F12**](#f12) | Feature | Busca simbólica (PySR) como método da grade | M3 · 3º | 0 | Médio | Bom | ⏳ |
 
 ---
@@ -75,12 +74,12 @@
 >
 > **Serve:** N3, N4
 >
-> **Progresso:** 1/3 concluídos
+> **Progresso:** 2/3 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F15**](#f15) | Feature | Grade problema × método: qualquer problema com qualquer método | — | ✅ Concluído |
-| 2 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | [F15](#f15) | ⏳ Pendente |
+| 2 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | — | ✅ Concluído |
 | 3 | [**F12**](#f12) | Feature | Busca simbólica (PySR) como método da grade | [F15](#f15) | ⏳ Pendente |
 
 ---
@@ -89,13 +88,7 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F11** | Feature | Experimento aproximar f(x) | N3 | — | M3 | [F15](#f15) | Médio | Baixo | Alto | Bom |
 | **F12** | Feature | Busca simbólica (PySR) como método da grade | N4 | — | M3 | [F15](#f15) | Médio | Médio | Alto | Bom |
-
-<a id="f11"></a>
-**F11 — Experimento aproximar f(x).** Um problema novo na grade do F15: entrada x, saída f(x), um treino por função (`--problem fx --function <nome>`), com qualquer método da grade. As 8 funções do projeto (reta, quadrática, cúbica, quártica, exponencial, log, seno, cosseno), uma instância de cada com parâmetros sorteados por semente fixa; treino em x de 0 a 40 com 200 pontos; avaliação "dentro" em pontos entre os de treino e "fora" em x de 40 a 60.
-
-Plano: o problema gera os pontos e a normalização fixa pelo intervalo de treino, e o notebook `notebooks/fx.ipynb` abre um treino: a curva real contra a do modelo com a faixa de treino sombreada, o MSE dentro e fora, e a régua de um polinômio de grau 4 ajustado por mínimos quadrados nos mesmos pontos (exato nos polinômios, sem chance nas senoides fora do intervalo). As seções do método aparecem como no próximo valor. Protocolo para o usuário rodar, documentado com os comandos: as 8 funções com NEAT, NEAT com Adam e MLP com poda. Critério, medido no treino que o usuário roda: MSE dentro e fora por função e método, contra a régua do polinômio.
 
 <a id="f12"></a>
 **F12 — Busca simbólica (PySR) como método da grade.** O experimento C vira método: o PySR recebe as entradas e os alvos de qualquer problema e devolve uma expressão. No f(x) ela é a fórmula da função, comparável com a real; no próximo valor é uma regra de recorrência, comparável com as diferenças finitas. Vocabulário amplo, que não entrega a resposta: + − × ÷ potência sin cos exp log sqrt abs.
@@ -134,7 +127,13 @@ Plano: partir do `benchmarks/tensorneat_bench.py`, que já tem o problema e as a
 
 | ID | Tipo | Resumo | Serve | D# | Marco |
 | --- | --- | --- | --- | --- | --- |
+| **F11** | Feature | Experimento aproximar f(x) | N3 | — | M3 |
 | **F15** | Feature | Grade problema × método: qualquer problema com qualquer método | N1, N3, N4 | — | M3 |
+
+<a id="f11"></a>
+**F11 — Experimento aproximar f(x).** Segundo problema da grade: o modelo recebe x e prevê f(x), um treino por função, com qualquer método (`uv run train --problem fx --function <nome> --method neat|mlp --run <nome>`). As 8 funções do gerador têm uma instância fixa cada, com parâmetros sorteados por uma semente que depende só do nome da função; o treino usa 200 pontos com x de 0 a 40, "dentro" são os 199 pontos do meio entre os de treino e "fora" são 100 pontos de 40 a 60. x e y são normalizados pela média e pelo desvio do treino, e o MSE é medido em desvios-padrão do y de treino. A função fica gravada no treino: treino novo sem `--function`, retomada com outra função ou `--function` no próximo valor param com erro. O contrato do problema passou a dar conjuntos de teste nomeados ("teste" no próximo valor; "dentro" e "fora" no f(x)), e no f(x) cada ponto é o próprio grupo, então a validação da MLP sorteia 20% dos pontos. A régua é um polinômio de grau 4 por mínimos quadrados nos pontos de treino. O `notebooks/fx.ipynb` abre um treino: a função, a curva real contra a do modelo e a da régua com a faixa de treino sombreada, a tabela de MSE de treino, dentro e fora com o número de pontos, e as seções do método, que subiram para `neat_core` e `mlp_core` e servem aos dois notebooks.
+
+Verificado em escala reduzida (cerca de 1 minuto no total): o `main` do próximo valor continua sem mudança e o notebook dele roda; treinos reduzidos do f(x) com NEAT (pausado e retomado), NEAT com Adam e MLP rodam, e o notebook roda nos três. Régua do polinômio, MSE dentro / fora: ~0 nos 4 polinômios, exponencial 1,0e-5 / 0,27, logaritmo 1,6e-3 / 8,9, seno 0,83 / 633, cosseno 0,85 / 103. Protocolo para o usuário no README: as 8 funções × NEAT puro, NEAT com 20 passos de Adam e MLP com poda, população 300, 400 gerações, semente 42. Critério, medido no treino que o usuário roda: MSE dentro e fora por função e método, contra a régua do polinômio.
 
 <a id="f15"></a>
 **F15 — Grade problema × método: qualquer problema treinado com qualquer método.** Um problema é um conjunto de dados com o próprio jeito de medir o erro (entradas, alvos e o grupo de cada linha); um método é um jeito de treinar um modelo nesses dados, e todo modelo responde por `predict`, que é por onde as réguas e o notebook comparam métodos. O comando `uv run train --problem <problema> --method <método> --run <nome>` substitui o `train-next-value`, com opções comuns (`--seed`, `--minutes`) e as de cada método (NEAT: `--generations`, `--patience`, `--tune-steps`, `--tune-mode`, `--set`; MLP: `--hidden` e `--prune`/`--no-prune`); opção de outro método, método diferente do gravado ou opção diferente da gravada param com erro. Os treinos ficam em `runs/<problema>/<nome>/`, e o `main` existente abre sem mudança como próximo valor com NEAT. O problema define as entradas e o NEAT recebe `num_inputs` por cima do `config/neat.cfg`, que segue único. Entraram dois métodos: o NEAT (com e sem a afinação por gradiente) e a MLP com poda, que saiu do benchmark e ganhou pausa e retomada, com o `benchmarks/dense_prune.py` usando o método. O notebook do próximo valor abre um treino de cada vez, com as seções gerais para qualquer método, evolução, espécies e DNA nos treinos de NEAT e a curva da poda nos de MLP.
