@@ -22,7 +22,6 @@
 | **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | [F12](#f12) | — | — | — |
 | **N5** | — | Acompanhar e entender cada treino | — | [F10](#f10) | — | — | — |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 | — | — | — | 🔍 |
-| [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | M2 | — | Médio | Bom | ⏳ |
 | [**F6**](#f6) | Spike | Sair do platô: mutação fina × radiação | — | — | Baixo | Bom | ⏳ |
 | [**F7**](#f7) | Spike | Treinar só com senoides | — | — | Baixo | Bom | ⏳ |
 | [**F8**](#f8) | Spike | Rede que corrige as diferenças finitas (residual) | — | — | Médio | Incerto | ⏳ |
@@ -32,7 +31,7 @@
 | [**F14**](#f14) | Manutenção | Migrar o experimento "próximo valor" para o TensorNEAT | M1 | — | Médio | Bom | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (6 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (7 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -40,6 +39,7 @@
 | [**F1**](#f1) | Performance | Avaliador vetorizado: todas as janelas de uma vez | M1 | — | — | — | ✅ |
 | [**F3**](#f3) | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | M1 | — | — | — | ✅ |
 | [**F4**](#f4) | Spike | EvoX: evoluir só os pesos de uma rede de forma fixa | — | — | — | — | 🚫 |
+| [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | M2 | — | — | — | ✅ |
 | [**F10**](#f10) | Feature | Parar o treino sozinho quando ele estagna | — | — | — | — | ✅ |
 | [**F13**](#f13) | Spike | Rede grande por gradiente + poda, como régua para o NEAT | M2 | — | — | — | ✅ |
 
@@ -54,7 +54,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 · 2º | 0 | — | — | 🔍 |
-| [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | M2 · 2º | 0 | Médio | Bom | ⏳ |
 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 · 1º | 0 | — | — | 🔍 |
 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | M3 · 2º | 0 | — | — | 🔍 |
 | [**F6**](#f6) | Spike | Sair do platô: mutação fina × radiação | — | 0 | Baixo | Bom | ⏳ |
@@ -87,12 +86,12 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 1/2 concluídos
+> **Progresso:** 2/2 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F13**](#f13) | Spike | Rede grande por gradiente + poda, como régua para o NEAT | — | ✅ Concluído |
-| 2 | [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | [F3](#f3) | ⏳ Pendente |
+| 2 | [**F5**](#f5) | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | — | ✅ Concluído |
 
 ### M3 — Os outros dois experimentos
 
@@ -124,18 +123,10 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F5** | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | N1 | D1 | M2 | [F3](#f3) | Médio | Baixo | Alto | Bom |
 | **F6** | Spike | Sair do platô: mutação fina × radiação | N1 | — | — | [F1](#f1) | Baixo | Baixo | Médio | Bom |
 | **F7** | Spike | Treinar só com senoides | N1 | — | — | — | Baixo | Baixo | Médio | Bom |
 | **F8** | Spike | Rede que corrige as diferenças finitas (residual) | N1 | — | — | — | Médio | Médio | Médio | Incerto |
 | **F9** | Spike | Confirmar resultados e calibração com várias sementes | N1 | — | — | [F1](#f1) | Baixo | Baixo | Médio | Bom |
-
-<a id="f5"></a>
-**F5 — Afinar por gradiente os pesos de cada genoma durante a evolução.** O usuário recusou afinar só o vencedor final: seria escolher a topologia antes de saber se outra, com os pesos também afinados, seria melhor, e usar o conhecimento de que uma rede linear resolve o problema. A versão que fica é geral: cada genoma avaliado ganha alguns passos de gradiente nos próprios pesos e bias antes de receber o fitness, e a busca de topologia continua comparando topologias já afinadas (evolução "lamarckiana" se os pesos afinados voltam ao genoma, "baldwiniana" se só o fitness muda).
-
-Plano: roda sobre o neat-python, com o grafo de cada genoma em PyTorch na CPU (as mesmas ativações, com os cortes do neat-python) e N passos de Adam nas janelas de treino; medido em 20 passos, a geração de 300 genomas vai de 0,3 s para uns 5 s. O `train-next-value` ganha `--tune-steps N` (0 é o NEAT puro), `--tune-mode lamarckian|baldwinian`, `--set chave=valor` (repetível, sobrepõe uma chave do cfg sem mexer no arquivo) e `--minutes M` (para depois de M minutos de relógio); os quatro ficam gravados no treino, a retomada com valores diferentes para com erro, e pausar e continuar segue dando o mesmo treino bit a bit. Na lamarckiana, os pesos afinados voltam ao genoma dentro dos limites `weight_min_value`/`weight_max_value` do cfg e entram na distância de compatibilidade (termo de peso, coeficiente 0,5), então o número de espécies é acompanhado geração a geração para ver se o Adam fragmenta ou junta espécies.
-
-Quatro braços, população 300 e 20 passos de Adam: NEAT puro, baldwiniana, lamarckiana e a divisão de trabalho proposta pelo usuário, com o NEAT só na estrutura e o Adam nos pesos (lamarckiana com radiação: `--set conn_add_prob=0.8 --set node_add_prob=0.5 --set activation_mutate_rate=0.3 --set weight_mutate_rate=0.2`). Protocolo para o usuário rodar, documentado com os comandos: 400 gerações por braço, mais o NEAT puro pelo mesmo tempo de relógio do braço mais lento, com 3 sementes (`--set seed=…`). Critério, medido no treino que o usuário roda: MSE de teste de cada braço contra o NEAT puro, o `main` (0,0114), as diferenças finitas (0,0205) e a rede podada do F13 (0,00004 a 0,00012), e o número de espécies por geração.
 
 <a id="f6"></a>
 **F6 — Sair do platô: mutação fina × radiação.** O `main` não melhora desde a geração 153. Duas hipóteses opostas, testadas retomando cópias do mesmo estado com o cfg mudado (o cfg é relido a cada retomada): (a) **fina**, `weight_mutate_power` de 0,5 para 0,1 e `weight_max_value` de 30 para 150, para afinar pesos grandes e precisos; (b) **radiação**, população maior e taxas de mutação estrutural mais altas. Critério, medido no treino que o usuário roda: MSE de teste depois de 200 gerações, comparado com o `main` continuado sem mudança.
@@ -191,6 +182,7 @@ Plano: partir do `benchmarks/tensorneat_bench.py`, que já tem o problema e as a
 | --- | --- | --- | --- | --- | --- |
 | **F1** | Performance | Avaliador vetorizado: todas as janelas de uma vez | N2 | — | M1 |
 | **F3** | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | N2 | D1 | M1 |
+| **F5** | Spike | Afinar por gradiente os pesos de cada genoma durante a evolução | N1 | D1 | M2 |
 | **F10** | Feature | Parar o treino sozinho quando ele estagna | N5 | — | — |
 | **F13** | Spike | Rede grande por gradiente + poda, como régua para o NEAT | N1 | — | M2 |
 
@@ -219,6 +211,13 @@ Achados:
 - Qualidade: o teto de 400 deu os dois menores MSE do benchmark, um indício com 2 sementes.
 
 A decisão está em D1.
+
+<a id="f5"></a>
+**F5 — Afinar por gradiente os pesos de cada genoma durante a evolução.** Implementado sobre o neat-python: cada genoma avaliado pode ganhar N passos de Adam (PyTorch na CPU, float64, taxa 0,01) nos próprios pesos e bias, nas janelas de treino, antes de receber o fitness; fica o melhor dos N+1 conjuntos de pesos (o original incluído), então a afinação nunca piora um genoma. O `train-next-value` ganhou `--tune-steps N` (0 é o NEAT puro, igual bit a bit ao código anterior), `--tune-mode lamarckian|baldwinian`, `--set chave=valor` (repetível) e `--minutes M`; os quatro ficam gravados no treino, a retomada com valores diferentes para com erro, e pausar e continuar dá o mesmo treino bit a bit nos dois modos. Na lamarckiana, os pesos afinados voltam ao genoma dentro de `weight_min_value`/`weight_max_value` do cfg. O notebook analisa o treino baldwiniano com a rede afinada (vencedor e curva de erro), e o PyTorch virou dependência principal, carregado só quando um treino afina.
+
+Verificado em escala reduzida (população 50, poucas gerações, uma semente, uns 7 minutos no total): mesmo MSE no PyTorch e no numpy (diferença de 6e-15), nenhum de 300 genomas piorou com a afinação, a geração de 300 genomas vai de 0,3 s para uns 5 s com 20 passos, o treino `main` antigo carrega sem mudança e o notebook roda de ponta a ponta no `main` e num treino baldwiniano.
+
+Protocolo para o usuário, com os comandos no README: quatro braços (NEAT puro, baldwiniana, lamarckiana e divisão de trabalho), população 300, 20 passos, 400 gerações com `no_fitness_termination=True`, mais o NEAT puro pelo tempo de relógio do braço mais lento, nas sementes 42, 1 e 2. Critério, medido no treino que o usuário roda: MSE de teste de cada braço contra o NEAT puro, o `main` (0,0114), as diferenças finitas (0,0205) e a rede podada do F13 (0,00004 a 0,00012), e o número de espécies por geração.
 
 <a id="f10"></a>
 **F10 — Parar o treino sozinho quando ele estagna.** O `train-next-value` aceita `--patience N`: o treino para, com o estado da última geração salvo, depois de N gerações sem o melhor genoma de todas melhorar. A contagem inclui as sessões anteriores, porque a geração da última melhora sai do histórico salvo no próprio estado; ao continuar um treino que já passou da paciência, o comando avisa e não roda nada. No `main`, a última melhora foi na geração 154 (na numeração do console do neat-python, que começa em 0), então com `--patience 100` ele teria parado no fim da geração 254, e as 145 gerações seguintes não melhoraram nada.
