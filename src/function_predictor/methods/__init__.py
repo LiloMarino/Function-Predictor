@@ -7,9 +7,10 @@ from typing import Any
 from function_predictor.methods.base import Method
 from function_predictor.methods.mlp_method import MLP
 from function_predictor.methods.neat_method import NEAT
+from function_predictor.methods.pysr_method import PYSR
 from function_predictor.run_state import load_state_file
 
-METHODS: dict[str, Method] = {NEAT.name: NEAT, MLP.name: MLP}
+METHODS: dict[str, Method] = {NEAT.name: NEAT, MLP.name: MLP, PYSR.name: PYSR}
 
 
 def method_of(state: Any) -> Method:

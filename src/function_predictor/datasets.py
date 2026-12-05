@@ -116,13 +116,12 @@ def generate_random_functions(
 
             params[parameter_name] = float(rng.uniform(low, high))
 
-        generator = definition.factory(**params)
-
         instances.append(
             FunctionInstance(
                 name=definition.name,
                 category=definition.category,
-                generator=generator,
+                generator=definition.generator(params),
+                formula=definition.formula(params),
                 params=params,
             )
         )

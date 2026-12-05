@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+import sympy as sp
 
 from function_predictor.datasets import ALL_FUNCTIONS, DEFAULT_PARAM_RANGES, generate_random_functions
 from function_predictor.generators import FunctionInstance
@@ -54,6 +55,17 @@ class Normalization:
     def denormalize_y(self, y: np.ndarray) -> np.ndarray:
         """Volta o y normalizado para a escala real."""
         return y * self.y_std + self.y_mean
+
+    def denormalize_formula(self, formula: sp.Expr, variable: sp.Symbol, x: sp.Symbol) -> sp.Expr:
+        """A fórmula do espaço normalizado, escrita na escala real de x e de y.
+
+        Em `formula`, `variable` é o x normalizado: x' = (x − média)/desvio. O y' que
+        ela dá volta para a escala real por y = y'·desvio + média. O resultado está em
+        `x` e simplificado.
+        """
+        return sp.simplify(
+            formula.subs(variable, (x - self.x_mean) / self.x_std) * self.y_std + self.y_mean
+        )
 
 
 def build_function(name: str) -> FunctionInstance:
