@@ -2,7 +2,7 @@
 
 Companion do [ROADMAP.md](ROADMAP.md). Aqui mora o porquê: as necessidades (`N#`) e as decisões que valem para o projeto inteiro (`D#`). O que construir, em que ordem e em que estado mora no ROADMAP, nos itens (`F#`) e marcos (`M#`). Os dois documentos concordam sempre sobre IDs e status de `D#`; o ROADMAP é gerado por script.
 
-**Última mudança:** D1 decidida: TensorNEAT na GPU, com teto de 400 espécies, a partir do benchmark F3.
+**Última mudança:** D1 ganhou nota: o repositório do TensorNEAT saiu do GitHub, e o neat-python segue como motor dos experimentos enquanto ele não volta.
 
 ## Contexto
 
@@ -40,3 +40,4 @@ Ver o treino ao vivo, pausar e continuar, ver o DNA vencedor e ler cada métrica
 **Decisão:** TensorNEAT (JAX na GPU, dentro do WSL2), com teto de 400 espécies na população de 10.000. O teto de nós, que conta as 10 entradas, é parâmetro de cada experimento.
 **Por quê:** no benchmark F3 ele roda de 1,2 a 1,6 vez mais rápido que o neat-python com especiação parecida e população 10.000, e a rede em JAX é diferenciável, o que o ajuste de pesos por gradiente (F5) precisa. Em população 1.000 e 3.000 o benchmark mediu só o teto de 100 espécies, em que o neat-python é mais rápido com 50 nós.
 **Consequências:** treino, salvamento e notebook passam para o formato de genoma do TensorNEAT. Os tetos são fixos durante o treino: com as vagas de espécie cheias, os genomas sem espécie vão todos para a última, então o número de espécies é acompanhado e o teto fica acima dele.
+**Nota (2026-12-05):** o repositório do TensorNEAT no GitHub responde 404 desde 2026-12-03 e o pacote não está no PyPI, então ele não instala de forma reprodutível. Enquanto isso, o neat-python segue como motor dos experimentos, o F14 fica sem prioridade e o ajuste de pesos por gradiente (F5) roda sobre o neat-python, na CPU. A decisão volta à mesa quando o repositório voltar ou com um novo benchmark na próxima máquina, porque no F3 o neat-python já era mais rápido em população de até 3.000 com 50 nós, e ele não tem teto de tamanho de rede.
