@@ -20,6 +20,11 @@ WINDOW_SIZE = 10
 _EPS = 1e-8
 
 
+def window_labels() -> list[str]:
+    """O rótulo de cada entrada da rede na ordem de chaves do NEAT (-n, …, -1): do valor mais recente ao mais antigo."""
+    return ["y[n]", *(f"y[n-{i}]" for i in range(1, WINDOW_SIZE))]
+
+
 def normalize_window(window: np.ndarray) -> tuple[np.ndarray, float, float]:
     """Z-score da janela. Retorna (janela_normalizada, média, desvio)."""
     mean = float(np.mean(window))

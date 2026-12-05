@@ -23,6 +23,7 @@ class DataSet:
 
     O grupo diz de que sequência (ou curva) veio a linha: linhas do mesmo grupo
     compartilham valores, então uma validação honesta separa grupos inteiros.
+    Linhas que não compartilham nada com nenhuma outra são, cada uma, o próprio grupo.
     """
 
     inputs: np.ndarray  # (n, k)
@@ -34,6 +35,11 @@ class Problem(Protocol):
     name: str  # valor de --problem
     folder: str  # pasta em runs/
 
+    @property
+    def option_names(self) -> tuple[str, ...]:
+        """Nomes (dest do argparse) das opções do problema: valem só para ele, e ficam None quando não pedidas."""
+        ...
+
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         """Registra as opções próprias do problema."""
         ...
@@ -44,6 +50,6 @@ class Problem(Protocol):
 
     def train_set(self, options: ProblemOptions) -> DataSet: ...
 
-    def test_set(self, options: ProblemOptions) -> DataSet:
-        """Dados que o treino nunca vê."""
+    def test_sets(self, options: ProblemOptions) -> dict[str, DataSet]:
+        """Conjuntos que o treino nunca vê, cada um com o nome pelo qual aparece nas tabelas."""
         ...

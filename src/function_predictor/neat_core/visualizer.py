@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import matplotlib.lines as mlines
 from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 import neat
 
 from function_predictor.model import model_mse
 from function_predictor.neat_core.evaluator import NetworkModel
+from function_predictor.neat_core.trainer import TrainingState
 from function_predictor.problem import DataSet
 
 
@@ -118,6 +120,34 @@ def plot_complexity(
     return ax
 
 
+def plot_species_and_complexity(stats: neat.StatisticsReporter) -> Figure:
+    """As espécies e o tamanho do melhor genoma, lado a lado."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 4))
+    plot_species(stats, ax=ax1)
+    plot_complexity(stats, ax=ax2)
+    fig.tight_layout()
+    return fig
+
+
+def species_counts_summary(stats: neat.StatisticsReporter) -> str:
+    """Quantas espécies havia por geração: mínimo, máximo e a da última geração."""
+    counts = [sum(1 for size in sizes if size) for sizes in stats.get_species_sizes()]
+    return f"espécies por geração: mín {min(counts)}, máx {max(counts)}, última {counts[-1]}"
+
+
+def print_run_summary(state: TrainingState, winner: neat.DefaultGenome) -> None:
+    """Gerações, afinação, chaves do cfg sobrepostas e o fitness do vencedor no treino."""
+    settings = state.settings
+    print(f"{state.generation} gerações")
+    if settings.tune_steps > 0:
+        print(f"afinação por gradiente: {settings.tune_steps} passos por genoma, modo {settings.tune_mode}")
+    if settings.overrides:
+        print("chaves do cfg sobrepostas: " + ", ".join(f"{key}={value}" for key, value in settings.overrides))
+    # O neat-python inicia `fitness = None` sem anotação, e o pyright infere o tipo None.
+    fitness: float = winner.fitness  # pyright: ignore[reportAssignmentType]
+    print(f"vencedor: fitness {fitness:.4f} no treino (MSE {1 / fitness - 1:.4f})")
+
+
 # ---------------------------------------------------------------------------
 # Visualização da topologia da rede
 # ---------------------------------------------------------------------------
@@ -126,6 +156,8 @@ def plot_complexity(
 def draw_network(
     config: neat.Config,
     genome: neat.DefaultGenome,
+    input_labels: Sequence[str],
+    output_label: str,
     ax: Axes | None = None,
     node_radius: float = 0.035,
 ) -> Axes:
@@ -133,6 +165,8 @@ def draw_network(
 
     Cada conexão ativa leva o peso escrito nela (azul positivo, vermelho negativo,
     espessura proporcional ao peso). Entradas que nenhuma conexão ativa usa ficam apagadas.
+    `input_labels` dá o rótulo de cada entrada na ordem crescente das chaves (-n, …, -1),
+    de cima para baixo no desenho; `output_label` é o que a saída prevê.
     """
     gc = config.genome_config
     input_keys: list[int] = gc.input_keys
@@ -145,8 +179,8 @@ def draw_network(
     def _ys(n: int) -> list[float]:
         return [0.5] if n == 1 else [1 - i / (n - 1) for i in range(n)]
 
-    # A entrada -1 é o valor mais antigo da janela e a -n_in o mais recente,
-    # que fica no topo, mais perto do valor previsto.
+    # A entrada de menor chave fica no topo.
+    labels = dict(zip(sorted(input_keys), input_labels, strict=True))
     positions: dict[int, tuple[float, float]] = {}
     for k, y in zip(sorted(input_keys), _ys(n_in)):
         positions[k] = (0.0, y)
@@ -179,8 +213,7 @@ def draw_network(
 
     for key, (x, y) in positions.items():
         if key in input_keys:
-            offset = n_in + key
-            label = "y[n]" if offset == 0 else f"y[n-{offset}]"
+            label = labels[key]
             color, alpha = "#aec6e8", 1.0 if key in used_inputs else 0.25
         elif key in output_keys:
             node = genome.nodes[key]
@@ -197,9 +230,9 @@ def draw_network(
 
     ax.legend(
         handles=[
-            mpatches.Patch(color="#aec6e8", label="entrada (valor da janela)"),
+            mpatches.Patch(color="#aec6e8", label="entrada"),
             mpatches.Patch(color="#ffe599", label="neurônio oculto"),
-            mpatches.Patch(color="#b6d7a8", label="saída (previsão de y[n+1])"),
+            mpatches.Patch(color="#b6d7a8", label=f"saída ({output_label})"),
             mlines.Line2D([], [], color="#2166ac", label="peso positivo"),
             mlines.Line2D([], [], color="#d6604d", label="peso negativo"),
         ],
@@ -212,6 +245,19 @@ def draw_network(
     ax.axis("off")
     ax.set_title(f"Rede vencedora: {len(hidden_keys)} neurônios ocultos, {len(enabled)} conexões ativas")
     return ax
+
+
+def print_genome(genome: neat.DefaultGenome, config: neat.Config, input_labels: Sequence[str]) -> None:
+    """Os genes de nó e de conexão do genoma; as entradas aparecem pelo rótulo (mesma ordem de `draw_network`)."""
+    labels = dict(zip(sorted(config.genome_config.input_keys), input_labels, strict=True))
+    print("genes de nó (os neurônios além das entradas)")
+    for key, node in sorted(genome.nodes.items()):
+        print(f"  nó {key:<4} ativação {node.activation:<9} agregação {node.aggregation:<8} bias {node.bias:+.3f}")
+
+    print("\ngenes de conexão (origem → destino: peso)")
+    for (src, dst), conn in sorted(genome.connections.items()):
+        status = "" if conn.enabled else "   (desligada: o gene existe, mas não conta)"
+        print(f"  {labels.get(src, src)!s:>7} → {dst:<4}: {conn.weight:+.3f}{status}")
 
 
 # ---------------------------------------------------------------------------

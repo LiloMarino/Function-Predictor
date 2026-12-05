@@ -47,6 +47,7 @@ HYPERPARAMETERS = {
     "threads": mlp_state.THREADS,
 }
 ALL_CATEGORIES = "todas"
+TEST_SET_NAME = "teste"
 
 
 def table_by_category(
@@ -97,7 +98,7 @@ def main() -> None:
             train,
             Path(folder) / "state.pkl",
             MlpSettings(prune=True, seed=args.seed),
-            test_set=test,
+            test_sets={TEST_SET_NAME: test},
         )
     seconds = time.perf_counter() - started
     assert state is not None and state.full_net is not None and state.pruned_net is not None
@@ -114,7 +115,7 @@ def main() -> None:
             "live_connections": r.live_connections,
             "live_percent": r.live_percent,
             "validation_mse": r.validation_mse,
-            "test_mse": r.test_mse,
+            "test_mse": None if r.test_mse is None else r.test_mse[TEST_SET_NAME],
             "epochs": r.epochs,
         }
         for r in state.curve

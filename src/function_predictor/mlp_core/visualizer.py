@@ -43,3 +43,17 @@ def plot_prune_curve(state: MlpState, ax: Axes | None = None) -> Axes:
     ax.legend(handles, labels, fontsize=8)
     ax.set_title("Poda da rede: erro e pesos vivos por rodada")
     return ax
+
+
+def print_run_summary(state: MlpState) -> None:
+    """A forma da rede, se a poda estava ligada e a rodada escolhida."""
+    print(f"rede {'-'.join(map(str, state.settings.hidden))}, poda {'ligada' if state.settings.prune else 'desligada'}")
+    print(f"{len(state.curve)} rodadas; rede escolhida: rodada {state.pruned_round}")
+
+
+def print_prune_rounds(state: MlpState) -> None:
+    for r in state.curve:
+        print(
+            f"rodada {r.round:>2}: {r.live_connections:>5} pesos vivos ({r.live_percent:5.1f}%), "
+            f"MSE de validação {r.validation_mse:.5f}, {r.epochs} épocas"
+        )

@@ -58,6 +58,7 @@ def build_test_sequences(n_points: int = N_POINTS) -> list[SequenceSample]:
 class NextValueProblem:
     name = "next-value"
     folder = "next_value"
+    option_names = ()
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:
         """O próximo valor não tem opções próprias."""
@@ -68,8 +69,8 @@ class NextValueProblem:
     def train_set(self, options: ProblemOptions) -> DataSet:
         return build_data_set(build_train_sequences())
 
-    def test_set(self, options: ProblemOptions) -> DataSet:
-        return build_data_set(build_test_sequences())
+    def test_sets(self, options: ProblemOptions) -> dict[str, DataSet]:
+        return {"teste": build_data_set(build_test_sequences())}
 
 
 NEXT_VALUE = NextValueProblem()

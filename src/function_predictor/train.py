@@ -6,6 +6,7 @@
     uv run train --problem next-value --method neat --seed 1 --minutes 30
     uv run train --problem next-value --method mlp --run rede_podada
     uv run train --problem next-value --method mlp --hidden 30,30 --no-prune
+    uv run train --problem fx --function sine --method neat --run seno_neat
 
 Um treino que já tem estado salvo continua de onde parou, com as opções com que
 foi gravado; continuar com opções diferentes, ou com outro método, para com erro.
@@ -51,16 +52,17 @@ def main() -> None:
     problem = PROBLEMS[args.problem]
     method = METHODS[args.method]
 
-    # Cada opção vale só para o método dono dela.
-    for other_name, other in METHODS.items():
-        if other is method:
-            continue
-        for dest in other.option_names:
-            if getattr(args, dest) is not None:
-                parser.error(
-                    f"{option_flag(dest)} é uma opção do método '{other_name}'; "
-                    f"este treino usa o método '{method.name}'."
-                )
+    # Cada opção vale só para o problema ou o método dono dela.
+    for kind, chosen, group in (("problema", problem, PROBLEMS), ("método", method, METHODS)):
+        for other_name, other in group.items():
+            if other is chosen:
+                continue
+            for dest in other.option_names:
+                if getattr(args, dest) is not None:
+                    parser.error(
+                        f"{option_flag(dest)} é uma opção do {kind} '{other_name}'; "
+                        f"este treino usa o {kind} '{chosen.name}'."
+                    )
 
     state_path = run_state_path(problem, args.run)
     if state_path.exists():

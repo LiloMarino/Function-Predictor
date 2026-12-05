@@ -49,11 +49,12 @@ uv run train --problem next-value --method mlp --run rede_podada    # rede 10-50
 uv run train --problem next-value --method mlp --run rede_cheia --no-prune --hidden 30,30   # só a rede cheia, outra forma
 ```
 
-O estado inteiro é salvo a cada passo em `runs/<problema>/<run>/state.pkl` (o próximo valor usa `runs/next_value/`): a cada geração no NEAT e a cada época na MLP. `Ctrl+C` pausa, e rodar o mesmo comando de novo continua do último passo completo, inclusive depois de desligar o PC. Pausar e continuar dá exatamente o mesmo treino que rodar direto. O método fica gravado no treino: continuar com outro `--method` para com erro.
+O estado inteiro é salvo a cada passo em `runs/<problema>/<run>/state.pkl` (o próximo valor usa `runs/next_value/`, o f(x) usa `runs/fx/`): a cada geração no NEAT e a cada época na MLP. `Ctrl+C` pausa, e rodar o mesmo comando de novo continua do último passo completo, inclusive depois de desligar o PC. Pausar e continuar dá exatamente o mesmo treino que rodar direto. O método fica gravado no treino: continuar com outro `--method` para com erro.
 
 | Opção | O que faz |
 |---|---|
-| `--problem` | O problema (hoje só `next-value`). |
+| `--problem next-value\|fx` | O problema. |
+| `--function NOME` | f(x): a função a aproximar (`linear`, `quadratic`, `cubic`, `quartic`, `exponential`, `logarithmic`, `sine`, `cosine`). Obrigatória num treino novo e gravada nele: continuar com outra função para com erro. |
 | `--method neat\|mlp` | O método. |
 | `--run NOME` | O nome do treino, que vira a pasta em `runs/<problema>/` (padrão `main`). |
 | `--seed N` | A semente do treino. No NEAT é a chave `seed` do cfg (com `--set seed=` diferente, para com erro); na MLP, a semente dos pesos, da validação e do embaralhamento. |
@@ -66,7 +67,7 @@ O estado inteiro é salvo a cada passo em `runs/<problema>/<run>/state.pkl` (o p
 | `--hidden 50,50,50` | MLP: tamanhos das camadas ocultas. |
 | `--prune` / `--no-prune` | MLP: com poda (o padrão) ou só a rede cheia. |
 
-Uma opção de outro método para com erro (`--tune-steps` com `--method mlp`, por exemplo). As opções do método ficam gravadas no treino: continuar sem passá-las usa as gravadas, e continuar com valores diferentes para com erro e mostra os dois. A aula explica a afinação ([seção 8](docs/NEAT_GUIDE.md#8-afinação-por-gradiente-neat--adam)).
+Uma opção de outro método ou de outro problema para com erro (`--tune-steps` com `--method mlp`, `--function` com `--problem next-value`, por exemplo). As opções do método ficam gravadas no treino: continuar sem passá-las usa as gravadas, e continuar com valores diferentes para com erro e mostra os dois. A aula explica a afinação ([seção 8](docs/NEAT_GUIDE.md#8-afinação-por-gradiente-neat--adam)).
 
 **A MLP com poda.** Treina uma rede tanh com Adam, parando quando o erro de validação (40 das 200 sequências, separadas inteiras) deixa de melhorar por 20 épocas. Depois zera 20% dos pesos vivos de menor valor absoluto, retreina com eles zerados e repete, até o erro de validação passar de 1,10 vezes o da rede cheia. A rede escolhida é a última antes disso. É a régua de rede podada do benchmark, agora como método com pausa e retomada.
 
@@ -97,10 +98,10 @@ No notebook, troque `RUN` em cada braço e compare o MSE de teste, as espécies 
 **2. Analisar no notebook.** O notebook não treina: carrega o estado salvo, de qualquer método, e faz os gráficos.
 
 ```bash
-uv run jupyter notebook    # abre o notebooks/next_value.ipynb
+uv run jupyter notebook    # abre o notebooks/next_value.ipynb ou o notebooks/fx.ipynb
 ```
 
-Rode a célula **Setup** (ela escolhe o treino em `RUN`) e depois qualquer seção, na ordem que quiser. Dados, tabela contra as réguas, erro de um passo e extrapolação valem para qualquer método; a evolução e o DNA são do NEAT, e a MLP mostra a curva da poda.
+Cada problema tem o seu notebook (`next_value.ipynb` e `fx.ipynb`). Rode a célula **Setup** (ela escolhe o treino em `RUN`) e depois qualquer seção, na ordem que quiser. Dados, tabela contra as réguas, erro de um passo e extrapolação valem para qualquer método; a evolução e o DNA são do NEAT, e a MLP mostra a curva da poda.
 
 Verificação do código:
 
@@ -109,12 +110,47 @@ uv run ruff check .
 uv run pyright
 ```
 
+## Experimento: aproximar f(x)
+
+O mesmo comando treina um segundo problema: a rede recebe um único número, o x, e prevê f(x), sem ver a fórmula. Um treino por função, com qualquer método:
+
+```bash
+uv run train --problem fx --function sine --method neat --run sine_neat
+uv run train --problem fx --function quadratic --method mlp --run quadratic_mlp
+```
+
+- **Funções:** as 8 do gerador, uma instância de cada, com parâmetros sorteados uma vez por uma semente fixa (a mesma função tem sempre os mesmos parâmetros).
+- **Treino:** 200 pontos com x de 0 a 40.
+- **Dentro:** os 199 pontos do meio entre dois pontos de treino vizinhos, que o modelo nunca vê. Medem se ele aprendeu a curva ou decorou os 200 pontos.
+- **Fora:** 100 pontos com x de 40 a 60, na mesma densidade do treino. Medem se ele continua a curva depois do fim dos dados.
+- **Normalização:** x e y pela média e pelo desvio-padrão dos 200 pontos de treino (os pontos de dentro e de fora usam os mesmos números). O MSE é medido no y normalizado: em desvios-padrão do y de treino, em que 0,01 é um erro típico de 0,1 desvio (bom) e 1 é o erro de chutar a média do treino (ruim).
+- **Régua:** um polinômio de grau 4 ajustado por mínimos quadrados nos 200 pontos de treino. Ele é exato nos polinômios e não tem chance nas senoides fora do intervalo.
+
+**Protocolo: 8 funções × 3 braços.** População 300 (o `pop_size` do cfg), 400 gerações nos braços do NEAT e semente 42. Os três braços de cada função são NEAT puro, NEAT com 20 passos de Adam por genoma e MLP com poda; o nome do treino diz função e braço (`sine_neat`, `sine_adam`, `sine_mlp`). Num PowerShell, na raiz do projeto:
+
+```powershell
+$functions = "linear", "quadratic", "cubic", "quartic", "exponential", "logarithmic", "sine", "cosine"
+foreach ($f in $functions) {
+    # 1. NEAT puro
+    uv run train --problem fx --function $f --method neat --run "${f}_neat" --generations 400 --seed 42 --set no_fitness_termination=True
+    # 2. NEAT com Adam: 20 passos de Adam nos pesos de cada genoma antes do fitness
+    uv run train --problem fx --function $f --method neat --run "${f}_adam" --generations 400 --tune-steps 20 --seed 42 --set no_fitness_termination=True
+    # 3. MLP 1-50-50-50-1 com poda por magnitude
+    uv run train --problem fx --function $f --method mlp --run "${f}_mlp" --seed 42
+}
+```
+
+O `no_fitness_termination=True` desliga a parada pelo `fitness_threshold` do cfg: os dois braços do NEAT rodam as mesmas 400 gerações. Cada treino pode ser pausado com `Ctrl+C` e continuado pelo mesmo comando.
+
+**Critério.** Para cada função e cada método, o MSE dentro e fora do treino contra o MSE dentro e fora da régua do polinômio. No `notebooks/fx.ipynb`, troque `RUN` por cada treino (`sine_neat`, `sine_adam`, `sine_mlp`, …) e leia a seção 3, que traz o MSE de treino, dentro e fora do modelo e da régua, com o número de pontos de cada conjunto.
+
 ## Estrutura
 
 ```text
 config/neat.cfg                  configuração do NEAT (explicada na aula; vale para qualquer problema)
 docs/NEAT_GUIDE.md               a aula
-notebooks/next_value.ipynb       análise de um treino de qualquer método (só carrega, não treina)
+notebooks/next_value.ipynb       análise de um treino do próximo valor, de qualquer método (só carrega, não treina)
+notebooks/fx.ipynb               análise de um treino do f(x), de qualquer método (só carrega, não treina)
 benchmarks/                      régua da rede podada (dense_prune.py) e comparação de motores do NEAT
 src/function_predictor/
   generators/                    as famílias de funções
@@ -125,6 +161,7 @@ src/function_predictor/
   train.py                       o comando `train`
   problems/
     next_value/                  o problema janela → próximo valor: dados, janelas, réguas e gráficos
+    fx/                          o problema f(x): a curva de cada função, a normalização, a régua do polinômio e o gráfico
   methods/
     neat_method.py               o método NEAT (com e sem afinação)
     mlp_method.py                o método MLP com poda
@@ -143,5 +180,5 @@ runs/<problema>/<run>/state.pkl  estado de cada treino (fora do git)
 ## Roteiro
 
 1. **Janela → próximo valor** (NEAT): atual.
-2. **Aproximar f(x):** uma rede por função, com entrada x e saída f(x). Mostra o teorema da aproximação universal na prática: uma rede acerta bem dentro do intervalo em que foi treinada e erra fora dele, porque aprende a forma da curva, não a fórmula.
+2. **Aproximar f(x)** (código e protocolo prontos, na seção acima): uma rede por função, com entrada x e saída f(x). Mostra o teorema da aproximação universal na prática: uma rede acerta bem dentro do intervalo em que foi treinada e erra fora dele, porque aprende a forma da curva, não a fórmula.
 3. **Descobrir a fórmula** (regressão simbólica, ex.: [PySR](https://github.com/MilesCranmer/PySR)): a busca devolve uma expressão como `3x² + 1`, que resolve os dois anteriores de forma exata, desde que a fórmula real caiba no vocabulário de operações da busca.

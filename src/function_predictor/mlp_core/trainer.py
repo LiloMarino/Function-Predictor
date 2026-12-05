@@ -169,7 +169,7 @@ def _finish_round(
     state: MlpState,
     net: nn.Sequential,
     validation: DataSet,
-    test_set: DataSet | None,
+    test_sets: dict[str, DataSet] | None,
 ) -> None:
     """Fecha a rodada: a rede volta ao melhor peso da validação, a rodada entra na curva e a poda decide o próximo passo.
 
@@ -186,7 +186,9 @@ def _finish_round(
             live_percent=100.0 * connections / total_connections,
             validation_mse=validation_mse,
             epochs=state.epoch,
-            test_mse=None if test_set is None else network_mse(net, test_set),
+            test_mse=None
+            if test_sets is None
+            else {name: network_mse(net, data) for name, data in test_sets.items()},
         )
     )
 
@@ -218,15 +220,15 @@ def run_mlp_training(
     settings: MlpSettings | None = None,
     minutes: float | None = None,
     problem_options: ProblemOptions = (),
-    test_set: DataSet | None = None,
+    test_sets: dict[str, DataSet] | None = None,
 ) -> MlpState | None:
     """Treina em `train_set` a partir do estado em `state_path`, ou do zero se ele não existir.
 
     O estado é salvo a cada época. Com `minutes`, para depois de salvar a época em
     que o treino soma esse tempo de relógio, contando as sessões anteriores. O
     Ctrl+C mantém a última época salva. `settings` None usa os gravados no estado,
-    ou o padrão num treino novo. `test_set` só entra na curva (o `test_mse` de cada
-    rodada); a poda decide pela validação.
+    ou o padrão num treino novo. `test_sets` só entram na curva (o `test_mse` de cada
+    rodada, por nome de conjunto); a poda decide pela validação.
     Retorna o estado salvo, ou None se nenhuma época terminou.
     """
     state_path = Path(state_path)
@@ -279,7 +281,7 @@ def run_mlp_training(
                 state.stalled += 1
 
             if state.stalled >= PATIENCE or state.epoch >= MAX_EPOCHS:
-                _finish_round(state, net, validation, test_set)
+                _finish_round(state, net, validation, test_sets)
                 last = state.curve[-1]
                 print(
                     f"rodada {last.round}: {last.live_connections} conexões vivas "

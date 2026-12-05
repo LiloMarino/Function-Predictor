@@ -42,14 +42,14 @@ class MlpSettings:
 
 @dataclass(frozen=True, slots=True)
 class PruneRound:
-    """O que a rodada terminou valendo. `test_mse` só existe quando o treino recebeu um conjunto de teste."""
+    """O que a rodada terminou valendo. `test_mse` (MSE por nome de conjunto) só existe quando o treino recebeu conjuntos de teste."""
 
     round: int
     live_connections: int
     live_percent: float
     validation_mse: float
     epochs: int
-    test_mse: float | None = None
+    test_mse: dict[str, float] | None = None
 
 
 @dataclass(slots=True)
