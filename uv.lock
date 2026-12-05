@@ -667,6 +667,7 @@ dependencies = [
     { name = "matplotlib" },
     { name = "neat-python" },
     { name = "numpy" },
+    { name = "torch" },
 ]
 
 [package.dev-dependencies]
@@ -677,15 +678,13 @@ dev = [
     { name = "pyright" },
     { name = "ruff" },
 ]
-torch = [
-    { name = "torch" },
-]
 
 [package.metadata]
 requires-dist = [
     { name = "matplotlib", specifier = ">=3.10.9" },
     { name = "neat-python", specifier = ">=2.0.0,<3" },
     { name = "numpy", specifier = ">=2.4.6" },
+    { name = "torch", specifier = ">=2.15.0" },
 ]
 
 [package.metadata.requires-dev]
@@ -696,7 +695,6 @@ dev = [
     { name = "pyright", specifier = ">=1.1.409" },
     { name = "ruff", specifier = ">=0.15.13,<0.16.0" },
 ]
-torch = [{ name = "torch", specifier = ">=2.15.0" }]
 
 [[package]]
 name = "h11"

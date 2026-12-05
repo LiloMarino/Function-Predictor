@@ -9,6 +9,7 @@ Esta aula explica o NEAT a partir do zero e usa o `config/neat.cfg` deste projet
 5. [A recorrência exata: o que a rede pode descobrir](#5-a-recorrência-exata-o-que-a-rede-pode-descobrir)
 6. [Diagnóstico pelo console e pelos gráficos](#6-diagnóstico-pelo-console-e-pelos-gráficos)
 7. [Receitas de experimento](#7-receitas-de-experimento)
+8. [Afinação por gradiente: NEAT + Adam](#8-afinação-por-gradiente-neat--adam)
 
 ---
 
@@ -446,4 +447,52 @@ Cada receita muda uma coisa de cada vez. Rode com a mesma `seed` para comparar c
 | Busca gulosa | `compatibility_threshold` 2,8 | Menos espécies, afinação rápida de redes pequenas (ver a calibração da seção 3.6). |
 | População maior | `pop_size = 600` | Mais exploração por geração. O tempo por geração dobra. |
 | Sem multiplicação | `aggregation_options = sum` | Mostra quanto do ganho nas senoides vem do `product`. |
+| Afinar os pesos por gradiente | `--tune-steps 20`, com `--tune-mode lamarckian` ou `baldwinian` | O erro cai bem mais rápido por geração, e cada geração custa mais tempo (seção 8). |
+| Outra semente, ou outra taxa, sem editar o cfg | `--set seed=1`, `--set conn_add_prob=0.8` | O treino grava as sobreposições e as mantém ao continuar (seção 8.4). |
 | Continuar um treino | rodar `uv run train-next-value` de novo (ou `uv run train-next-value --run <nome>`) | O treino segue da última geração completa, com os valores do cfg atual. O estado é salvo a cada geração em `runs/next_value/<nome>/state.pkl`. |
+
+---
+
+## 8. Afinação por gradiente: NEAT + Adam
+
+### 8.1 O que é
+
+No NEAT puro, os pesos mudam por sorteio: a mutação soma um número aleatório a um peso, e a seleção guarda o que deu certo. É lento para acertar números, porque a maior parte dos sorteios piora a rede. A **afinação** dá a cada genoma, antes de ele receber o fitness, alguns passos de **gradiente**: em vez de sortear, calcula para qual lado cada peso deve andar para o erro (o MSE) cair, e anda um pouquinho nesse sentido. O NEAT segue responsável pela forma da rede (quais neurônios e conexões existem); a afinação cuida dos números.
+
+- **Gradiente:** a direção em que o erro cai mais rápido. Exemplo: se aumentar um peso de 1,38 para 1,39 faz o MSE cair de 0,0300 para 0,0290, esse peso tem gradiente apontando para cima, e a afinação o aumenta.
+- **Adam:** o método que decide o tamanho de cada passo. Aqui ele anda em torno de **0,01** por passo em cada peso e em cada bias (o número somado no fim de cada neurônio). Em 20 passos, um peso anda no máximo uns 0,2.
+- **`--tune-steps N`:** quantos passos por genoma, a cada geração. `0` (o padrão) é o NEAT puro, sem nenhuma afinação. Valor razoável para começar: 20. Mais passos afinam melhor e custam mais tempo.
+
+A afinação usa as mesmas janelas de treino do fitness. Dos N+1 conjuntos de pesos que ela vê (o original e os N depois de cada passo), fica o de **menor MSE de treino**. Por isso afinar nunca piora um genoma, e um passo que desse erro numérico (inf ou NaN) é simplesmente descartado. O fitness do genoma é 1 / (1 + MSE) desse melhor conjunto.
+
+### 8.2 Lamarckiana × baldwiniana
+
+Depois de afinar, o que fazer com os pesos novos? Os nomes vêm de duas ideias antigas da biologia.
+
+| Modo | O que acontece | Analogia |
+|---|---|---|
+| `lamarckian` (padrão) | Os pesos afinados **voltam ao genoma**. Os filhos herdam o que o pai aprendeu. Os pesos continuam dentro dos limites `weight_min_value`/`weight_max_value` e `bias_min_value`/`bias_max_value` do cfg. | O pai aprende uma habilidade e os filhos já nascem sabendo. |
+| `baldwinian` | O genoma **fica com os pesos de antes**. Só o fitness reflete a afinação: a rede é pontuada pelo que ela consegue ser depois de afinada. | Os filhos nascem sem saber, mas quem nasce com facilidade para aprender se sai melhor e tem mais filhos. |
+
+Na lamarckiana a busca de estrutura enxerga redes já afinadas e os pesos acumulam melhoria geração após geração. Na baldwiniana a evolução favorece estruturas fáceis de afinar, sem carregar os pesos. Qual funciona melhor neste problema é o que o experimento dos quatro braços do README mede.
+
+Duas consequências para ler os resultados:
+
+- **Espécies.** A distância genética entre dois genomas inclui a diferença dos pesos ([seção 4.4](#44-distância-genética)). Na lamarckiana a afinação mexe nos pesos e, com isso, pode juntar ou separar espécies. Vale acompanhar o número de espécies por geração no console e no notebook.
+- **O que o notebook mostra.** Ele analisa a rede **como foi pontuada**. Num treino baldwiniano o genoma salvo tem os pesos de antes da afinação, então o notebook refaz a mesma afinação (mesmos passos, mesmas janelas) antes de desenhar a rede e calcular o erro. Na lamarckiana e no NEAT puro, o genoma salvo já é a rede pontuada.
+
+### 8.3 Custo
+
+Cada geração de 300 genomas leva cerca de 0,3 s no NEAT puro e cerca de 5 s com 20 passos, porque cada passo calcula a rede inteira nas 6.000 janelas de treino e o gradiente dela. A afinação usa uma só thread do processador, para o resultado ser sempre o mesmo e para vários treinos rodarem em paralelo, um por núcleo.
+
+### 8.4 `--set`: trocar uma chave do cfg sem mexer no arquivo
+
+`--set chave=valor` sobrepõe uma chave do `config/neat.cfg` só para aquele treino, pelo nome da chave, sem a seção. Pode repetir: `--set conn_add_prob=0.8 --set seed=1`. Uma chave que não existe no cfg dá erro com a lista das válidas.
+
+As sobreposições ficam gravadas no treino e valem em toda retomada, então o treino continua com o mesmo cfg efetivo mesmo que o arquivo mude. Continuar com `--set`, `--tune-steps` ou `--tune-mode` diferentes dos gravados para com erro e mostra os dois valores, para não misturar dois treinos num só. Continuar sem passar as flags usa os gravados.
+
+Serve, por exemplo, para rodar várias sementes (`--set seed=1`, `--set seed=2`) e para a "divisão de trabalho": NEAT mexendo mais na estrutura e menos nos pesos (`--set conn_add_prob=0.8 --set node_add_prob=0.5 --set weight_mutate_rate=0.2`), enquanto a afinação cuida dos pesos.
+
+### 8.5 `--minutes`: comparar pelo relógio
+
+Com afinação, uma geração custa muito mais que no NEAT puro, então comparar "400 gerações contra 400 gerações" favorece quem gasta mais tempo. `--minutes M` para o treino depois de M minutos de relógio, somando as sessões do mesmo treino (pausar e continuar não zera a conta). Assim o NEAT puro pode rodar o mesmo tempo que o braço com afinação gastou, e a comparação fica justa: o que cada método consegue com o mesmo tempo de máquina. O treino para ao fim da geração que passou do limite, com o estado salvo.

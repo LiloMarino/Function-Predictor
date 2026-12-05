@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from types import ModuleType
+from typing import Any
 
 import neat
 import neat.activations as act
@@ -101,17 +103,21 @@ def network_predictor(net: neat.nn.FeedForwardNetwork) -> WindowPredictor:
     return lambda window_norm: float(network_predictions(net, window_norm[np.newaxis, :])[0])
 
 
-# As mesmas fórmulas do neat.activations, com cortes e escalas iguais, aplicadas
-# a um vetor inteiro de uma vez.
-_VECTOR_ACTIVATIONS: dict[Callable[[float], float], Callable[[np.ndarray], np.ndarray]] = {
-    act.identity_activation: lambda z: z,
-    act.tanh_activation: lambda z: np.tanh(np.clip(2.5 * z, -60.0, 60.0)),
-    act.sin_activation: lambda z: np.sin(np.clip(5.0 * z, -60.0, 60.0)),
-    act.gauss_activation: lambda z: np.exp(-5.0 * np.clip(z, -3.4, 3.4) ** 2),
-    act.relu_activation: lambda z: np.where(z > 0.0, z, 0.0),
-    act.sigmoid_activation: lambda z: 1.0 / (1.0 + np.exp(-np.clip(5.0 * z, -60.0, 60.0))),
-    act.clamped_activation: lambda z: np.clip(z, -1.0, 1.0),
-    act.abs_activation: np.abs,
+# As fórmulas do neat.activations, com cortes e escalas iguais, escritas uma vez
+# para qualquer módulo de arrays (`np` na avaliação, `torch` na afinação): ambos
+# têm tanh, sin, exp, clip e where com os mesmos nomes.
+ArrayModule = ModuleType
+ActivationFormula = Callable[[ArrayModule, Any], Any]
+
+VECTOR_ACTIVATIONS: dict[Callable[[float], float], ActivationFormula] = {
+    act.identity_activation: lambda xp, z: z,
+    act.tanh_activation: lambda xp, z: xp.tanh(xp.clip(2.5 * z, -60.0, 60.0)),
+    act.sin_activation: lambda xp, z: xp.sin(xp.clip(5.0 * z, -60.0, 60.0)),
+    act.gauss_activation: lambda xp, z: xp.exp(-5.0 * xp.clip(z, -3.4, 3.4) ** 2),
+    act.relu_activation: lambda xp, z: xp.where(z > 0.0, z, 0.0),
+    act.sigmoid_activation: lambda xp, z: 1.0 / (1.0 + xp.exp(-xp.clip(5.0 * z, -60.0, 60.0))),
+    act.clamped_activation: lambda xp, z: xp.clip(z, -1.0, 1.0),
+    act.abs_activation: lambda xp, z: xp.abs(z),
 }
 
 
@@ -141,8 +147,8 @@ def network_predictions(net: neat.nn.FeedForwardNetwork, windows: np.ndarray) ->
                 stacked = np.array([values[source] * weight for source, weight in links])
                 total = np.array([agg_func(list(column)) for column in stacked.T]) if links else np.full(n, agg_func([]))
             z = bias + response * total
-            vector_act = _VECTOR_ACTIVATIONS.get(act_func)
-            values[node] = vector_act(z) if vector_act else np.vectorize(act_func, otypes=[float])(z)
+            vector_act = VECTOR_ACTIVATIONS.get(act_func)
+            values[node] = vector_act(np, z) if vector_act else np.vectorize(act_func, otypes=[float])(z)
 
     return values[net.output_nodes[0]]
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
@@ -33,25 +35,22 @@ def plot_mse_history(
     baseline_mse: dict[str, float],
     ax: Axes | None = None,
     max_points: int = 200,
+    scored_genome: Callable[[neat.DefaultGenome], neat.DefaultGenome] = lambda genome: genome,
 ) -> Axes:
     """MSE do melhor genoma de cada geração em cada conjunto, com as linhas de base como réguas.
 
     Eixo em escala log: cada marca é 10× menor que a anterior. Com muitas
-    gerações, avalia só `max_points` delas, espaçadas por igual.
+    gerações, avalia só `max_points` delas, espaçadas por igual. `scored_genome`
+    dá a rede que recebeu o fitness a partir do genoma salvo.
     """
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 4))
 
     genomes = stats.most_fit_genomes
     gens = np.unique(np.linspace(0, len(genomes) - 1, min(max_points, len(genomes))).astype(int))
+    nets = [neat.nn.FeedForwardNetwork.create(scored_genome(genomes[g]), config) for g in gens]
     for name, window_set in window_sets.items():
-        mse = [
-            predictor_mse(
-                network_predictor(neat.nn.FeedForwardNetwork.create(genomes[g], config)),
-                window_set,
-            )
-            for g in gens
-        ]
+        mse = [predictor_mse(network_predictor(net), window_set) for net in nets]
         ax.plot(gens, mse, linewidth=2, label=f"rede: {name}")
 
     for (name, value), color in zip(baseline_mse.items(), ["gray", "orange", "green"]):

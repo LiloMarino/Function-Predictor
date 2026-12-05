@@ -6,7 +6,7 @@ a máscara fixa e repete até o MSE de validação passar da tolerância (HYPERP
 Lê as janelas de benchmarks/data/next_value.npz (ver export_dataset.py) e compara com as
 linhas de base de function_predictor.baselines nas mesmas janelas de teste.
 
-    uv run --group torch python benchmarks/dense_prune.py --seed 1
+    uv run python benchmarks/dense_prune.py --seed 1
 """
 
 from __future__ import annotations

@@ -13,15 +13,24 @@ from function_predictor.neat_core.evaluator import (
     window_size,
 )
 from function_predictor.neat_core.trainer import (
+    InvalidSettings,
+    TrainingSettings,
     TrainingState,
     load_config,
     load_state,
+    resolve_settings,
     run_training,
     save_state,
 )
+from function_predictor.neat_core.tuner import BALDWINIAN, LAMARCKIAN, TUNE_MODES, tuned_genome
 
 __all__ = [
     "visualizer",
+    "BALDWINIAN",
+    "InvalidSettings",
+    "LAMARCKIAN",
+    "TUNE_MODES",
+    "TrainingSettings",
     "TrainingState",
     "WindowSet",
     "build_window_set",
@@ -35,7 +44,9 @@ __all__ = [
     "one_step_errors",
     "predict_sequence",
     "predictor_mse",
+    "resolve_settings",
     "run_training",
     "save_state",
+    "tuned_genome",
     "window_size",
 ]
