@@ -1,4 +1,4 @@
-"""Afinação por gradiente dos pesos e bias de um genoma, sobre as janelas de treino.
+"""Afinação por gradiente dos pesos e bias de um genoma, sobre o conjunto de treino.
 
 O grafo do genoma (na ordem de `node_evals` do FeedForwardNetwork) vira uma conta
 em PyTorch, e o Adam dá N passos nos pesos das conexões habilitadas e nos bias
@@ -18,9 +18,9 @@ import neat.aggregations as agg
 from function_predictor.neat_core.evaluator import (
     VECTOR_ACTIVATIONS,
     ActivationFormula,
-    WindowSet,
     mse_to_fitness,
 )
+from function_predictor.problem import DataSet
 
 LEARNING_RATE = 0.01
 
@@ -78,7 +78,7 @@ def _build_plan(net: neat.nn.FeedForwardNetwork) -> list[_NodePlan]:
 def tune_weights(
     genome: neat.DefaultGenome,
     config: neat.Config,
-    window_set: WindowSet,
+    data: DataSet,
     steps: int,
 ) -> TunedWeights:
     """Dá `steps` passos de Adam nos pesos e bias e devolve o conjunto de menor MSE de treino.
@@ -91,7 +91,7 @@ def tune_weights(
     # dispensam os segundos de importação.
     import torch
 
-    # Uma thread: a soma das janelas tem sempre a mesma ordem, e vários treinos
+    # Uma thread: a soma das linhas tem sempre a mesma ordem, e vários treinos
     # em paralelo (um por núcleo) não disputam os núcleos.
     torch.set_num_threads(1)
     gc = config.genome_config
@@ -101,13 +101,13 @@ def tune_weights(
 
     weights = torch.tensor([w for *_, links in net.node_evals for _, w in links], dtype=torch.float64)
     biases = torch.tensor([ev[3] for ev in net.node_evals], dtype=torch.float64)
-    inputs = torch.as_tensor(window_set.windows, dtype=torch.float64)
-    targets = torch.as_tensor(window_set.targets, dtype=torch.float64)
-    n_windows = inputs.shape[0]
+    inputs = torch.as_tensor(data.inputs, dtype=torch.float64)
+    targets = torch.as_tensor(data.targets, dtype=torch.float64)
+    n_rows = inputs.shape[0]
     output_key = net.output_nodes[0]
 
     def mean_squared_error() -> torch.Tensor:
-        values = {key: torch.zeros(n_windows, dtype=torch.float64) for key in net.output_nodes}
+        values = {key: torch.zeros(n_rows, dtype=torch.float64) for key in net.output_nodes}
         for column, key in enumerate(net.input_nodes):
             values[key] = inputs[:, column]
         for step in plan:
@@ -115,7 +115,7 @@ def tune_weights(
                 terms = torch.stack([values[s] for s in step.sources], dim=1) * weights[step.links]
                 total = terms.sum(dim=1) if step.is_sum else terms.prod(dim=1)
             else:
-                total = (torch.zeros if step.is_sum else torch.ones)(n_windows, dtype=torch.float64)
+                total = (torch.zeros if step.is_sum else torch.ones)(n_rows, dtype=torch.float64)
             z = biases[step.bias_index] + step.response * total
             values[step.node] = step.formula(torch, z)
         return torch.mean((values[output_key] - targets) ** 2)
@@ -170,19 +170,19 @@ def apply_weights(genome: neat.DefaultGenome, tuned: TunedWeights) -> None:
 def tuned_genome(
     genome: neat.DefaultGenome,
     config: neat.Config,
-    window_set: WindowSet,
+    data: DataSet,
     steps: int,
 ) -> neat.DefaultGenome:
     """Cópia do genoma com os pesos e bias afinados; o original fica intacto."""
     tuned = copy.deepcopy(genome)
-    apply_weights(tuned, tune_weights(genome, config, window_set, steps))
+    apply_weights(tuned, tune_weights(genome, config, data, steps))
     return tuned
 
 
 def tune_fitness(
     genome: neat.DefaultGenome,
     config: neat.Config,
-    window_set: WindowSet,
+    data: DataSet,
     steps: int,
     mode: str,
 ) -> float:
@@ -191,7 +191,7 @@ def tune_fitness(
     Na lamarckiana os pesos escolhidos voltam ao genoma, que os passa adiante aos
     filhos; na baldwiniana o genoma fica como estava e só o fitness reflete a afinação.
     """
-    tuned = tune_weights(genome, config, window_set, steps)
+    tuned = tune_weights(genome, config, data, steps)
     if mode == LAMARCKIAN:
         apply_weights(genome, tuned)
     return mse_to_fitness(tuned.mse)

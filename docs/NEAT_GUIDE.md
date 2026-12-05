@@ -146,7 +146,7 @@ O arquivo tem cinco seções. As tabelas abaixo seguem a ordem do arquivo.
 
 | Chave | Valor | O que faz | Por que este valor |
 |---|---|---|---|
-| `num_inputs` | `10` | Neurônios de entrada, ou seja, o **tamanho da janela**. O código lê o tamanho da janela daqui (`window_size(config)`), então mudar este número muda o experimento inteiro. | 10 valores bastam para a recorrência dos polinômios (5 valores) e da senoide (4 valores), com folga. |
+| `num_inputs` | `10` | Neurônios de entrada, ou seja, o **tamanho da janela**. No treino, o número de entradas vem do problema (`WINDOW_SIZE` em `problems/next_value/windows.py`) e sobrepõe este valor; o do cfg é só o padrão. Para mudar a janela, mude `WINDOW_SIZE`. | 10 valores bastam para a recorrência dos polinômios (5 valores) e da senoide (4 valores), com folga. |
 | `num_outputs` | `1` | Neurônios de saída. | Uma previsão: o próximo valor. |
 | `num_hidden` | `0` | Neurônios ocultos na geração 0. | O NEAT começa mínimo e cresce se precisar. A solução exata para os polinômios não usa nenhum oculto ([seção 5](#5-a-recorrência-exata-o-que-a-rede-pode-descobrir)). |
 | `feed_forward` | `True` | Proíbe ciclos: o sinal só anda da entrada para a saída. | A janela já carrega toda a memória necessária. Ciclos (redes recorrentes) seriam úteis se a rede visse um valor por vez. |
@@ -439,17 +439,17 @@ Cada receita muda uma coisa de cada vez. Rode com a mesma `seed` para comparar c
 
 | Experimento | O que mudar | O que observar |
 |---|---|---|
-| Janela menor | `num_inputs = 5` no cfg | Os polinômios ainda cabem (a recorrência usa 5 valores). As senoides ficam com menos informação para estimar a frequência. |
-| Janela maior | `num_inputs = 20` e `N_POINTS = 60` em `next_value.py` | Mais contexto para as senoides, mais conexões para o NEAT afinar. |
-| Só senoides | passar `TRIGONOMETRIC` em vez de `ALL_FUNCTIONS` em `build_train_sequences` (`next_value.py`) e treinar com `--run trig` | O treino foca no único caso em que a rede pode bater o filtro. A tabela de teste mostra se ela bate. |
+| Janela menor | `WINDOW_SIZE = 5` em `problems/next_value/windows.py` | Os polinômios ainda cabem (a recorrência usa 5 valores). As senoides ficam com menos informação para estimar a frequência. |
+| Janela maior | `WINDOW_SIZE = 20` em `problems/next_value/windows.py` e `N_POINTS = 60` em `problems/next_value/__init__.py` | Mais contexto para as senoides, mais conexões para o NEAT afinar. |
+| Só senoides | passar `TRIGONOMETRIC` em vez de `ALL_FUNCTIONS` em `build_train_sequences` (`problems/next_value/__init__.py`) e treinar com `--run trig` | O treino foca no único caso em que a rede pode bater o filtro. A tabela de teste mostra se ela bate. |
 | Frequências mais altas | `"b": (0.5, 2.5)` em sine/cosine nas faixas de parâmetro | Com b perto de π, um período cabe em 2 pontos e a sequência fica quase aleatória para a rede. |
 | Mais diversidade | `compatibility_threshold` 2,0 a 2,2 | Mais espécies, crescimento mais lento, chance maior de redes diferentes. |
 | Busca gulosa | `compatibility_threshold` 2,8 | Menos espécies, afinação rápida de redes pequenas (ver a calibração da seção 3.6). |
 | População maior | `pop_size = 600` | Mais exploração por geração. O tempo por geração dobra. |
 | Sem multiplicação | `aggregation_options = sum` | Mostra quanto do ganho nas senoides vem do `product`. |
 | Afinar os pesos por gradiente | `--tune-steps 20`, com `--tune-mode lamarckian` ou `baldwinian` | O erro cai bem mais rápido por geração, e cada geração custa mais tempo (seção 8). |
-| Outra semente, ou outra taxa, sem editar o cfg | `--set seed=1`, `--set conn_add_prob=0.8` | O treino grava as sobreposições e as mantém ao continuar (seção 8.4). |
-| Continuar um treino | rodar `uv run train-next-value` de novo (ou `uv run train-next-value --run <nome>`) | O treino segue da última geração completa, com os valores do cfg atual. O estado é salvo a cada geração em `runs/next_value/<nome>/state.pkl`. |
+| Outra semente, ou outra taxa, sem editar o cfg | `--seed 1`, `--set conn_add_prob=0.8` | O treino grava as sobreposições e as mantém ao continuar (seção 8.4). |
+| Continuar um treino | rodar o mesmo comando de novo (`uv run train --problem next-value --method neat --run <nome>`) | O treino segue da última geração completa, com os valores do cfg atual. O estado é salvo a cada geração em `runs/next_value/<nome>/state.pkl`. |
 
 ---
 

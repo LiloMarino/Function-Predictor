@@ -8,7 +8,7 @@ Companion do [ROADMAP.md](ROADMAP.md). Aqui mora o porquê: as necessidades (`N#
 
 Redes evoluídas com NEAT (neat-python) que veem uma janela de valores de uma sequência gerada por uma função matemática e preveem o próximo valor, sem ver a fórmula. O que já existe:
 
-- o experimento "próximo valor" (`src/function_predictor/next_value.py`), treinado no terminal com `uv run train-next-value`, com o estado salvo a cada geração e retomada idêntica ao treino direto;
+- o problema "próximo valor" (`src/function_predictor/problems/next_value/`), treinado no terminal com `uv run train --problem next-value --method neat` (ou `--method mlp`), com o estado salvo a cada passo e retomada idêntica ao treino direto;
 - o notebook `notebooks/next_value.ipynb`, que só carrega um treino salvo e analisa o vencedor;
 - três linhas de base fixas (último valor, reta dos 2 últimos, diferenças finitas de grau 4) que servem de régua para toda rede;
 - a aula `docs/NEAT_GUIDE.md`, com cada chave do `neat.cfg` explicada.

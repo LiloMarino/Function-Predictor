@@ -17,8 +17,9 @@ import neat
 import numpy as np
 from neat.reporting import BaseReporter
 
-from function_predictor.neat_core.evaluator import WindowSet, evaluate_genome, network_predictions
+from function_predictor.neat_core.evaluator import evaluate_genome, network_predictions
 from function_predictor.neat_core.trainer import load_config
+from function_predictor.problem import DataSet
 
 BENCH_DIR = Path(__file__).resolve().parent
 DATASET_PATH = BENCH_DIR / "data" / "next_value.npz"
@@ -41,9 +42,9 @@ class GenerationTimer(BaseReporter):
         self.species.append(len(species_set.species))
 
 
-def mse(net: neat.nn.FeedForwardNetwork, window_set: WindowSet) -> float:
+def mse(net: neat.nn.FeedForwardNetwork, data: DataSet) -> float:
     with np.errstate(over="ignore", invalid="ignore"):
-        return float(np.mean((network_predictions(net, window_set.windows) - window_set.targets) ** 2))
+        return float(np.mean((network_predictions(net, data.inputs) - data.targets) ** 2))
 
 
 def main() -> None:
@@ -54,8 +55,8 @@ def main() -> None:
     args = parser.parse_args()
 
     data = np.load(DATASET_PATH)
-    train = WindowSet(data["train_windows"], data["train_targets"])
-    test = WindowSet(data["test_windows"], data["test_targets"])
+    train = DataSet(data["train_windows"], data["train_targets"], data["train_sequence_ids"])
+    test = DataSet(data["test_windows"], data["test_targets"], data["test_categories"])
 
     config = load_config()
     config.pop_size = args.pop

@@ -1,4 +1,4 @@
-# Function Predictor (NEAT)
+# Function Predictor
 
 Redes neurais evoluídas com NEAT (*NeuroEvolution of Augmenting Topologies*) para prever o próximo valor de sequências geradas por funções matemáticas desconhecidas.
 
@@ -11,7 +11,7 @@ A rede vê só a janela de valores e nunca a fórmula. O NEAT evolui ao mesmo te
 
 ## Experimento atual: janela → próximo valor
 
-- **Janela:** 10 valores consecutivos (`num_inputs` em `config/neat.cfg`), normalizados pela média e pelo desvio-padrão da própria janela.
+- **Janela:** 10 valores consecutivos (`WINDOW_SIZE` em `problems/next_value/windows.py`), normalizados pela média e pelo desvio-padrão da própria janela.
 - **Alvo:** o 11º valor, na mesma escala.
 - **Nota da rede (fitness):** 1 / (1 + MSE), em que MSE é o erro quadrático médio das previsões. Vai de 0 (péssimo) a 1 (perfeito).
 - **Régua:** três preditores fixos (repetir o último valor, seguir a reta dos dois últimos, filtro de diferenças finitas de grau 4). A rede só aprendeu algo útil se bater esses três.
@@ -35,62 +35,72 @@ Requer [uv](https://docs.astral.sh/uv/).
 uv sync                    # cria o .venv com Python 3.13 e instala o pacote em modo editável (inclui o PyTorch, usado na afinação)
 ```
 
-**1. Treinar no terminal.** O console mostra cada geração: fitness, espécies e tempo.
+**1. Treinar no terminal.** Um comando só treina qualquer método em qualquer problema: `--problem` escolhe o problema, `--method` o método e `--run` o nome do treino (padrão `main`). O console mostra o andamento.
 
 ```bash
-uv run train-next-value                   # treina até o Ctrl+C ou até o fitness_threshold do cfg
-uv run train-next-value --generations 100 # roda mais 100 gerações e para
-uv run train-next-value --patience 100    # para sozinho depois de 100 gerações sem melhorar
-uv run train-next-value --run trig        # outro treino, em outra pasta
-uv run train-next-value --minutes 30      # para depois de 30 minutos de relógio
-uv run train-next-value --tune-steps 20   # afina os pesos de cada genoma com 20 passos de Adam
-uv run train-next-value --set seed=1 --set conn_add_prob=0.8   # sobrepõe chaves do cfg
+uv run train --problem next-value --method neat --run main     # treina até o Ctrl+C ou até o fitness_threshold do cfg
+uv run train --problem next-value --method neat --generations 100   # roda mais 100 gerações e para
+uv run train --problem next-value --method neat --patience 100      # para depois de 100 gerações sem melhorar
+uv run train --problem next-value --method neat --run trig          # outro treino, em outra pasta
+uv run train --problem next-value --method neat --minutes 30        # para depois de 30 minutos de relógio
+uv run train --problem next-value --method neat --tune-steps 20     # afina os pesos de cada genoma com 20 passos de Adam
+uv run train --problem next-value --method neat --seed 1 --set conn_add_prob=0.8   # semente e chaves do cfg
+uv run train --problem next-value --method mlp --run rede_podada    # rede 10-50-50-50-1 com Adam, podada por magnitude
+uv run train --problem next-value --method mlp --run rede_cheia --no-prune --hidden 30,30   # só a rede cheia, outra forma
 ```
 
-O estado inteiro (população, espécies, sorteios, histórico e melhor genoma) é salvo a cada geração em `runs/next_value/<run>/state.pkl`. `Ctrl+C` pausa, e rodar o mesmo comando de novo continua da última geração completa, inclusive depois de desligar o PC. Pausar e continuar dá exatamente o mesmo treino que rodar direto.
+O estado inteiro é salvo a cada passo em `runs/<problema>/<run>/state.pkl` (o próximo valor usa `runs/next_value/`): a cada geração no NEAT e a cada época na MLP. `Ctrl+C` pausa, e rodar o mesmo comando de novo continua do último passo completo, inclusive depois de desligar o PC. Pausar e continuar dá exatamente o mesmo treino que rodar direto. O método fica gravado no treino: continuar com outro `--method` para com erro.
 
-| Flag | O que faz |
+| Opção | O que faz |
 |---|---|
-| `--generations N` | Roda mais N gerações nesta sessão e para. |
-| `--patience N` | Para depois de N gerações sem o melhor genoma melhorar, contando as sessões anteriores. |
-| `--minutes M` | Para depois de M minutos de relógio, somando as sessões do mesmo treino. |
-| `--tune-steps N` | Antes do fitness, dá N passos de Adam nos pesos e bias de cada genoma. `0` (o padrão) é o NEAT puro. |
-| `--tune-mode lamarckian\|baldwinian` | O que fazer com os pesos afinados (padrão `lamarckian`); só vale com `--tune-steps` maior que 0. |
-| `--set chave=valor` | Sobrepõe uma chave do `config/neat.cfg` sem mexer no arquivo, pelo nome da chave (`--set seed=1`). Repetível. |
+| `--problem` | O problema (hoje só `next-value`). |
+| `--method neat\|mlp` | O método. |
+| `--run NOME` | O nome do treino, que vira a pasta em `runs/<problema>/` (padrão `main`). |
+| `--seed N` | A semente do treino. No NEAT é a chave `seed` do cfg (com `--set seed=` diferente, para com erro); na MLP, a semente dos pesos, da validação e do embaralhamento. |
+| `--minutes M` | Para depois de M minutos de relógio, somando as sessões do mesmo treino (os dois métodos). |
+| `--generations N` | NEAT: roda mais N gerações nesta sessão e para. |
+| `--patience N` | NEAT: para depois de N gerações sem o melhor genoma melhorar, contando as sessões anteriores. |
+| `--tune-steps N` | NEAT: antes do fitness, dá N passos de Adam nos pesos e bias de cada genoma. `0` (o padrão) é o NEAT puro. |
+| `--tune-mode lamarckian\|baldwinian` | NEAT: o que fazer com os pesos afinados (padrão `lamarckian`); só vale com `--tune-steps` maior que 0. |
+| `--set chave=valor` | NEAT: sobrepõe uma chave do `config/neat.cfg` sem mexer no arquivo, pelo nome da chave. Repetível. |
+| `--hidden 50,50,50` | MLP: tamanhos das camadas ocultas. |
+| `--prune` / `--no-prune` | MLP: com poda (o padrão) ou só a rede cheia. |
 
-`--tune-steps`, `--tune-mode` e `--set` ficam gravados no treino. Continuar sem passá-los usa os gravados; continuar com valores diferentes para com erro e mostra os dois. A aula explica a afinação ([seção 8](docs/NEAT_GUIDE.md#8-afinação-por-gradiente-neat--adam)).
+Uma opção de outro método para com erro (`--tune-steps` com `--method mlp`, por exemplo). As opções do método ficam gravadas no treino: continuar sem passá-las usa as gravadas, e continuar com valores diferentes para com erro e mostra os dois. A aula explica a afinação ([seção 8](docs/NEAT_GUIDE.md#8-afinação-por-gradiente-neat--adam)).
+
+**A MLP com poda.** Treina uma rede tanh com Adam, parando quando o erro de validação (40 das 200 sequências, separadas inteiras) deixa de melhorar por 20 épocas. Depois zera 20% dos pesos vivos de menor valor absoluto, retreina com eles zerados e repete, até o erro de validação passar de 1,10 vezes o da rede cheia. A rede escolhida é a última antes disso. É a régua de rede podada do benchmark, agora como método com pausa e retomada.
 
 **Comparar a afinação por gradiente (4 braços).** População 300 (o `pop_size` do cfg) e 20 passos de Adam, 400 gerações por braço, em 3 sementes. Cada braço roda no seu `--run`, e dá para rodar vários ao mesmo tempo, um por núcleo. Comandos para a semente 42:
 
 ```bash
 # 1. NEAT puro
-uv run train-next-value --run neat_s42 --generations 400 --set seed=42 --set no_fitness_termination=True
+uv run train --problem next-value --method neat --run neat_s42 --generations 400 --seed 42 --set no_fitness_termination=True
 # 2. Baldwiniana: o fitness vem dos pesos afinados, o genoma guarda os pesos de antes
-uv run train-next-value --run baldwin_s42 --generations 400 --tune-steps 20 --tune-mode baldwinian --set seed=42 --set no_fitness_termination=True
+uv run train --problem next-value --method neat --run baldwin_s42 --generations 400 --tune-steps 20 --tune-mode baldwinian --seed 42 --set no_fitness_termination=True
 # 3. Lamarckiana: os pesos afinados voltam ao genoma e passam para os filhos
-uv run train-next-value --run lamarck_s42 --generations 400 --tune-steps 20 --tune-mode lamarckian --set seed=42 --set no_fitness_termination=True
+uv run train --problem next-value --method neat --run lamarck_s42 --generations 400 --tune-steps 20 --tune-mode lamarckian --seed 42 --set no_fitness_termination=True
 # 4. Divisão de trabalho: lamarckiana com mais mutação de estrutura e menos de pesos
-uv run train-next-value --run division_s42 --generations 400 --tune-steps 20 --tune-mode lamarckian --set seed=42 --set no_fitness_termination=True --set conn_add_prob=0.8 --set node_add_prob=0.5 --set activation_mutate_rate=0.3 --set weight_mutate_rate=0.2
+uv run train --problem next-value --method neat --run division_s42 --generations 400 --tune-steps 20 --tune-mode lamarckian --seed 42 --set no_fitness_termination=True --set conn_add_prob=0.8 --set node_add_prob=0.5 --set activation_mutate_rate=0.3 --set weight_mutate_rate=0.2
 ```
 
-Para as sementes 1 e 2, troque `42` por `1` e por `2`, na semente e no sufixo do `--run`. O `no_fitness_termination=True` desliga a parada pelo `fitness_threshold` (0,995), que a afinação alcança mais cedo: todos os braços rodam as mesmas 400 gerações.
+Para as sementes 1 e 2, troque `42` por `1` e por `2`, no `--seed` e no sufixo do `--run`. O `no_fitness_termination=True` desliga a parada pelo `fitness_threshold` (0,995), que a afinação alcança mais cedo: todos os braços rodam as mesmas 400 gerações.
 
 O NEAT puro roda também pelo mesmo tempo de relógio do braço mais lento, para comparar o que cada método faz com o mesmo tempo de máquina. O tempo gasto por um treino fica gravado nele (em minutos):
 
 ```bash
-uv run python -c "from function_predictor.neat_core import load_state; from function_predictor.next_value import run_state_path; print(load_state(run_state_path('division_s42')).elapsed_seconds / 60)"
-uv run train-next-value --run neat_time_s42 --minutes <minutos do braço mais lento> --set seed=42 --set no_fitness_termination=True
+uv run python -c "from function_predictor.neat_core import load_state; print(load_state('runs/next_value/division_s42/state.pkl').elapsed_seconds / 60)"
+uv run train --problem next-value --method neat --run neat_time_s42 --minutes <minutos do braço mais lento> --seed 42 --set no_fitness_termination=True
 ```
 
 No notebook, troque `RUN` em cada braço e compare o MSE de teste, as espécies por geração e o tamanho do genoma.
 
-**2. Analisar no notebook.** O notebook não treina: carrega o estado salvo e faz os gráficos.
+**2. Analisar no notebook.** O notebook não treina: carrega o estado salvo, de qualquer método, e faz os gráficos.
 
 ```bash
 uv run jupyter notebook    # abre o notebooks/next_value.ipynb
 ```
 
-Rode a célula **Setup** (ela escolhe o treino em `RUN`) e depois qualquer seção, na ordem que quiser.
+Rode a célula **Setup** (ela escolhe o treino em `RUN`) e depois qualquer seção, na ordem que quiser. Dados, tabela contra as réguas, erro de um passo e extrapolação valem para qualquer método; a evolução e o DNA são do NEAT, e a MLP mostra a curva da poda.
 
 Verificação do código:
 
@@ -102,20 +112,32 @@ uv run pyright
 ## Estrutura
 
 ```text
-config/neat.cfg                  configuração do NEAT (explicada na aula)
+config/neat.cfg                  configuração do NEAT (explicada na aula; vale para qualquer problema)
 docs/NEAT_GUIDE.md               a aula
-notebooks/next_value.ipynb       análise de um treino (só carrega, não treina)
+notebooks/next_value.ipynb       análise de um treino de qualquer método (só carrega, não treina)
+benchmarks/                      régua da rede podada (dense_prune.py) e comparação de motores do NEAT
 src/function_predictor/
   generators/                    as famílias de funções
   datasets.py                    sequências e dataset balanceado por função
-  baselines.py                   preditores fixos de comparação
-  next_value.py                  dados do experimento e o comando `train-next-value`
+  problem.py                     o conjunto de dados (entradas, alvos, grupos) e o contrato de um problema
+  model.py                       o contrato de um modelo treinado (`predict`) e as réguas como fórmulas
+  run_state.py                   gravar e ler o estado de um treino, e o caminho em `runs/`
+  train.py                       o comando `train`
+  problems/
+    next_value/                  o problema janela → próximo valor: dados, janelas, réguas e gráficos
+  methods/
+    neat_method.py               o método NEAT (com e sem afinação)
+    mlp_method.py                o método MLP com poda
   neat_core/
-    evaluator.py                 janelas, normalização, MSE e fitness (rede calculada em todas as janelas de uma vez)
+    evaluator.py                 fitness e rede calculada em todas as linhas de uma vez
     trainer.py                   treino, salvar e retomar o estado a cada geração
     tuner.py                     afinação por gradiente (Adam em PyTorch) dos pesos de cada genoma
-    visualizer.py                gráficos de evolução, pesos, erro, extrapolação e topologia
-runs/next_value/<run>/state.pkl  estado de cada treino (fora do git)
+    visualizer.py                gráficos de evolução, pesos e topologia
+  mlp_core/
+    trainer.py                   treino e poda, salvar e retomar o estado a cada época
+    state.py                     hiperparâmetros, configuração e estado salvo
+    visualizer.py                curva da poda
+runs/<problema>/<run>/state.pkl  estado de cada treino (fora do git)
 ```
 
 ## Roteiro

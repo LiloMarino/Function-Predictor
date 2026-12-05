@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 import configparser
-import os
-import pickle
 import random
 import tempfile
 import time
-from collections.abc import Mapping, Sequence
-from dataclasses import MISSING, dataclass, field, fields
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -17,18 +15,18 @@ import neat
 from neat.reporting import BaseReporter
 
 from function_predictor import CONFIG_PATH
-from function_predictor.datasets import SequenceSample
-from function_predictor.neat_core.evaluator import (
-    WindowSet,
-    build_window_set,
-    evaluate_genome,
-    window_size,
+from function_predictor.neat_core.evaluator import evaluate_genome
+from function_predictor.neat_core.tuner import BALDWINIAN, LAMARCKIAN, TUNE_MODES, tune_fitness, tuned_genome
+from function_predictor.problem import DataSet, ProblemOptions
+from function_predictor.run_state import (
+    InvalidSettings,
+    load_state_file,
+    resolve_problem_options,
+    save_state_file,
 )
-from function_predictor.neat_core.tuner import LAMARCKIAN, TUNE_MODES, tune_fitness
 
-
-class InvalidSettings(ValueError):
-    """Configuração do treino inválida: chave de cfg inexistente ou valor diferente do gravado."""
+# O número de entradas é do problema: ele entra no cfg por cima do arquivo.
+INPUTS_KEY = "num_inputs"
 
 
 def load_config(
@@ -59,6 +57,15 @@ def load_config(
             raise InvalidSettings(f"O cfg com as sobreposições não carrega: {error}") from error
 
 
+def build_config(
+    settings: TrainingSettings,
+    num_inputs: int,
+    config_path: str | Path = CONFIG_PATH,
+) -> neat.Config:
+    """O cfg do treino: o arquivo, as sobreposições de `--set` e as entradas do problema por cima."""
+    return load_config(config_path, {**dict(settings.overrides), INPUTS_KEY: str(num_inputs)})
+
+
 def _read_config(config_path: str | Path) -> neat.Config:
     return neat.Config(
         neat.DefaultGenome,
@@ -86,13 +93,21 @@ def resolve_settings(
     tune_steps: int | None = None,
     tune_mode: str | None = None,
     overrides: Mapping[str, str] | None = None,
+    seed: int | None = None,
 ) -> TrainingSettings:
     """Junta o pedido (None = não pedido) com o gravado no treino.
 
     Treino novo parte do padrão. Treino existente mantém o que gravou, e um valor
     pedido diferente do gravado levanta InvalidSettings mostrando os dois.
+    `seed` é a sobreposição `seed` do cfg.
     """
     base = stored or TrainingSettings()
+    if INPUTS_KEY in (overrides or {}):
+        raise InvalidSettings(f"A chave '{INPUTS_KEY}' vem do problema e não aceita --set.")
+    if seed is not None:
+        if overrides and "seed" in overrides and not _same_seed(overrides["seed"], seed):
+            raise InvalidSettings(f"--seed {seed} e --set seed={overrides['seed']} pedem sementes diferentes.")
+        overrides = {**(overrides or dict(base.overrides)), "seed": str(seed)}
     asked = TrainingSettings(
         tune_steps=base.tune_steps if tune_steps is None else tune_steps,
         tune_mode=base.tune_mode if tune_mode is None else tune_mode,
@@ -107,6 +122,13 @@ def resolve_settings(
     if stored is not None:
         check_matches_stored(stored, asked)
     return asked
+
+
+def _same_seed(text: str, seed: int) -> bool:
+    try:
+        return int(text) == seed
+    except ValueError:
+        return False
 
 
 def check_matches_stored(stored: TrainingSettings, asked: TrainingSettings) -> None:
@@ -143,34 +165,32 @@ class TrainingState:
     stats: neat.StatisticsReporter
     best_genome: neat.DefaultGenome | None
     # Os campos abaixo têm padrão: o estado salvo antes deles existirem assume
-    # um treino sem afinação, sem `--set` e com tempo zero.
+    # um treino sem afinação, sem `--set`, sem opções do problema e com tempo zero.
     settings: TrainingSettings = field(default_factory=TrainingSettings)
     elapsed_seconds: float = 0.0
+    problem_options: ProblemOptions = ()
 
 
 def save_state(state: TrainingState, path: Path) -> None:
-    # Grava num arquivo ao lado e troca de uma vez: um desligamento no meio da
-    # escrita deixa o estado anterior inteiro.
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = path.with_suffix(".tmp")
-    with open(tmp_path, "wb") as f:
-        pickle.dump(state, f, protocol=pickle.HIGHEST_PROTOCOL)
-    os.replace(tmp_path, path)
+    save_state_file(state, path)
 
 
 def load_state(path: str | Path) -> TrainingState:
-    with open(path, "rb") as f:
-        state = pickle.load(f)
-    # O pickle de um dataclass com slots só traz os campos que existiam ao salvar;
-    # cada campo ausente assume o padrão declarado.
-    for state_field in fields(state):
-        if hasattr(state, state_field.name):
-            continue
-        if state_field.default is not MISSING:
-            setattr(state, state_field.name, state_field.default)
-        else:
-            setattr(state, state_field.name, state_field.default_factory())  # pyright: ignore[reportCallIssue]
-    return state
+    return load_state_file(path)
+
+
+def scored_genome(
+    state: TrainingState, genome: neat.DefaultGenome, train_set: DataSet
+) -> neat.DefaultGenome:
+    """A rede que recebeu o fitness, a partir do genoma salvo.
+
+    Num treino baldwiniano o genoma guarda os pesos de antes da afinação, e a rede
+    pontuada é a que os mesmos passos de Adam dão sobre o conjunto de treino.
+    """
+    settings = state.settings
+    if settings.tune_steps > 0 and settings.tune_mode == BALDWINIAN:
+        return tuned_genome(genome, state.config, train_set, settings.tune_steps)
+    return genome
 
 
 def last_improvement(stats: neat.StatisticsReporter) -> int | None:
@@ -203,6 +223,7 @@ class _StateSaver(BaseReporter):
         best_genome: neat.DefaultGenome | None,
         patience: int | None,
         settings: TrainingSettings,
+        problem_options: ProblemOptions,
         minutes: float | None,
         elapsed_before: float,
     ) -> None:
@@ -211,6 +232,7 @@ class _StateSaver(BaseReporter):
         self.best_genome = best_genome
         self.patience = patience
         self.settings = settings
+        self.problem_options = problem_options
         self.minutes = minutes
         self.elapsed_before = elapsed_before
         self.started_at = time.monotonic()
@@ -242,6 +264,7 @@ class _StateSaver(BaseReporter):
                     best_genome=self.best_genome,
                     settings=self.settings,
                     elapsed_seconds=elapsed,
+                    problem_options=self.problem_options,
                 ),
                 self.path,
             )
@@ -278,22 +301,25 @@ def _restore_population(state: TrainingState, config: neat.Config) -> neat.Popul
 
 
 def run_training(
-    sequences: Sequence[SequenceSample],
+    train_set: DataSet,
     state_path: str | Path,
     config_path: str | Path = CONFIG_PATH,
     n_generations: int | None = None,
     patience: int | None = None,
     minutes: float | None = None,
     settings: TrainingSettings | None = None,
+    problem_options: ProblemOptions = (),
 ) -> TrainingState | None:
-    """Treina a partir do estado em `state_path`, ou do zero se ele não existir.
+    """Treina em `train_set` a partir do estado em `state_path`, ou do zero se ele não existir.
 
     Roda `n_generations` gerações, ou até o fitness_threshold do cfg com None.
     Com `patience`, para antes quando o melhor genoma passa `patience` gerações
     sem melhorar, e com `minutes`, quando o treino soma esse tempo de relógio;
     as duas contas incluem as sessões anteriores.
     `settings` são os valores do treino (afinação e sobreposições do cfg): None
-    usa os gravados no estado, ou o padrão num treino novo.
+    usa os gravados no estado, ou o padrão num treino novo. `problem_options` são
+    as opções do problema que gerou `train_set`: o estado as grava, e vazio mantém
+    as gravadas.
     O Ctrl+C encerra o treino mantendo a última geração completa. O cfg vale
     sempre na versão atual do arquivo, inclusive ao continuar um treino.
     Retorna o estado salvo, ou None se nenhuma geração terminou.
@@ -306,7 +332,8 @@ def run_training(
         settings = state.settings
     else:
         check_matches_stored(state.settings, settings)
-    config = load_config(config_path, dict(settings.overrides))
+    problem_options = resolve_problem_options(state.problem_options if state else None, problem_options)
+    config = build_config(settings, train_set.inputs.shape[1], config_path)
 
     if state is not None:
         population = _restore_population(state, config)
@@ -330,12 +357,12 @@ def run_training(
         population = neat.Population(config)
         stats, best_genome, elapsed_before = neat.StatisticsReporter(), None, 0.0
 
-    window_set = build_window_set(sequences, window_size(config))
-
     population.add_reporter(neat.StdOutReporter(True))
     population.add_reporter(stats)
     population.add_reporter(
-        _StateSaver(state_path, stats, best_genome, patience, settings, minutes, elapsed_before)
+        _StateSaver(
+            state_path, stats, best_genome, patience, settings, problem_options, minutes, elapsed_before
+        )
     )
 
     # A avaliação roda no processo principal: com o avaliador vetorizado, um
@@ -343,7 +370,7 @@ def run_training(
     def evaluate_population(genomes: list[tuple[int, neat.DefaultGenome]], config: neat.Config) -> None:
         for _, genome in genomes:
             # O neat-python inicia `fitness = None` sem anotação, e o pyright infere o tipo None.
-            genome.fitness = _fitness(genome, config, window_set, settings)  # pyright: ignore[reportAttributeAccessIssue]
+            genome.fitness = _fitness(genome, config, train_set, settings)  # pyright: ignore[reportAttributeAccessIssue]
 
     try:
         population.run(evaluate_population, n_generations)
@@ -363,9 +390,9 @@ def run_training(
 def _fitness(
     genome: neat.DefaultGenome,
     config: neat.Config,
-    window_set: WindowSet,
+    train_set: DataSet,
     settings: TrainingSettings,
 ) -> float:
     if settings.tune_steps == 0:
-        return evaluate_genome(genome, config, window_set)
-    return tune_fitness(genome, config, window_set, settings.tune_steps, settings.tune_mode)
+        return evaluate_genome(genome, config, train_set)
+    return tune_fitness(genome, config, train_set, settings.tune_steps, settings.tune_mode)

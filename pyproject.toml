@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-train-next-value = "function_predictor.next_value:main"
+train = "function_predictor.train:main"
 
 [dependency-groups]
 dev = [

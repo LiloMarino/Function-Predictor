@@ -12,15 +12,9 @@ from matplotlib.axes import Axes
 from matplotlib.ticker import MaxNLocator
 import neat
 
-from function_predictor.datasets import SequenceSample
-from function_predictor.neat_core.evaluator import (
-    WindowPredictor,
-    WindowSet,
-    network_predictor,
-    one_step_errors,
-    predict_sequence,
-    predictor_mse,
-)
+from function_predictor.model import model_mse
+from function_predictor.neat_core.evaluator import NetworkModel
+from function_predictor.problem import DataSet
 
 
 # ---------------------------------------------------------------------------
@@ -31,13 +25,13 @@ from function_predictor.neat_core.evaluator import (
 def plot_mse_history(
     stats: neat.StatisticsReporter,
     config: neat.Config,
-    window_sets: dict[str, WindowSet],
+    data_sets: dict[str, DataSet],
     baseline_mse: dict[str, float],
     ax: Axes | None = None,
     max_points: int = 200,
     scored_genome: Callable[[neat.DefaultGenome], neat.DefaultGenome] = lambda genome: genome,
 ) -> Axes:
-    """MSE do melhor genoma de cada geração em cada conjunto, com as linhas de base como réguas.
+    """MSE do melhor genoma de cada geração em cada conjunto, com as réguas como linhas de referência.
 
     Eixo em escala log: cada marca é 10× menor que a anterior. Com muitas
     gerações, avalia só `max_points` delas, espaçadas por igual. `scored_genome`
@@ -49,8 +43,8 @@ def plot_mse_history(
     genomes = stats.most_fit_genomes
     gens = np.unique(np.linspace(0, len(genomes) - 1, min(max_points, len(genomes))).astype(int))
     nets = [neat.nn.FeedForwardNetwork.create(scored_genome(genomes[g]), config) for g in gens]
-    for name, window_set in window_sets.items():
-        mse = [predictor_mse(network_predictor(net), window_set) for net in nets]
+    for name, data in data_sets.items():
+        mse = [model_mse(NetworkModel(net), data) for net in nets]
         ax.plot(gens, mse, linewidth=2, label=f"rede: {name}")
 
     for (name, value), color in zip(baseline_mse.items(), ["gray", "orange", "green"]):
@@ -221,7 +215,7 @@ def draw_network(
 
 
 # ---------------------------------------------------------------------------
-# Pesos, previsão e extrapolação
+# Pesos sobre a janela
 # ---------------------------------------------------------------------------
 
 
@@ -246,65 +240,4 @@ def plot_window_weights(
     ax.set_title("Quanto cada valor da janela pesa na previsão")
     ax.legend()
     ax.grid(True, alpha=0.3, axis="y")
-    return ax
-
-
-def plot_one_step_errors(
-    predictors: dict[str, WindowPredictor],
-    sequence: SequenceSample,
-    window_size: int,
-    ax: Axes | None = None,
-) -> Axes:
-    """Erro de cada previsão um passo à frente ao longo da sequência, em desvios da janela."""
-    if ax is None:
-        _, ax = plt.subplots(figsize=(12, 4))
-
-    steps = range(window_size, len(sequence.y_values))
-    for name, predict in predictors.items():
-        # O piso evita log(0) quando a previsão é exata.
-        errors = np.maximum(one_step_errors(predict, sequence.y_values, window_size), 1e-12)
-        ax.plot(steps, errors, linewidth=1.5, label=name)
-
-    ax.set_yscale("log")
-    ax.set_xlabel("Passo previsto")
-    ax.set_ylabel("Erro (desvios da janela)")
-    ax.set_title(sequence.function_name)
-    ax.legend(fontsize=8)
-    ax.grid(True, alpha=0.3, which="both")
-    return ax
-
-
-def plot_extrapolation(
-    predictors: dict[str, WindowPredictor],
-    sequence: SequenceSample,
-    n_known: int,
-    window_size: int,
-    ax: Axes | None = None,
-) -> Axes:
-    """Cada preditor continua a sequência sozinho a partir dos `n_known` primeiros valores.
-
-    A parte da sequência depois de `n_known` é a continuação real, para comparar.
-    O eixo vertical acompanha a sequência real: um preditor que explode sai do quadro.
-    """
-    if ax is None:
-        _, ax = plt.subplots(figsize=(12, 4))
-
-    y = sequence.y_values
-    known, future = y[:n_known], y[n_known:]
-    future_steps = range(n_known, len(y))
-
-    ax.plot(range(n_known), known, "k-", linewidth=1.5, label="conhecido")
-    ax.plot(future_steps, future, "k:", linewidth=1.5, label="continuação real")
-    for name, predict in predictors.items():
-        extra = predict_sequence(predict, known, window_size, n_steps=len(future))
-        ax.plot(future_steps, extra, "--", marker="o", markersize=3, linewidth=1.2, label=name)
-
-    span = float(y.max() - y.min()) or 1.0
-    ax.set_ylim(y.min() - 0.3 * span, y.max() + 0.3 * span)
-    ax.axvline(x=n_known - 0.5, color="gray", linestyle=":", alpha=0.7)
-    ax.set_xlabel("Passo")
-    ax.set_ylabel("Valor")
-    ax.set_title(sequence.function_name)
-    ax.legend(fontsize=8)
-    ax.grid(True, alpha=0.3)
     return ax
