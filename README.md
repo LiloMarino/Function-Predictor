@@ -40,6 +40,7 @@ uv sync                    # cria o .venv com Python 3.13 e instala o pacote em 
 ```bash
 uv run train-next-value                   # treina até o Ctrl+C ou até o fitness_threshold do cfg
 uv run train-next-value --generations 100 # roda mais 100 gerações e para
+uv run train-next-value --patience 100    # para sozinho depois de 100 gerações sem melhorar
 uv run train-next-value --run trig        # outro treino, em outra pasta
 ```
 

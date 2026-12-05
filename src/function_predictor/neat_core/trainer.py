@@ -65,6 +65,22 @@ def load_state(path: str | Path) -> TrainingState:
         return pickle.load(f)
 
 
+def last_improvement(stats: neat.StatisticsReporter) -> int | None:
+    """Geração em que o melhor genoma de todas apareceu, ou None antes da primeira.
+
+    O histórico cobre o treino inteiro desde a geração 0, inclusive as sessões
+    anteriores, então a posição na lista é o número da geração.
+    """
+    fitnesses = [genome.fitness for genome in stats.most_fit_genomes]
+    if not fitnesses:
+        return None
+    return fitnesses.index(max(fitnesses))
+
+
+class TrainingStalled(Exception):
+    """O melhor genoma ficou `patience` gerações sem melhorar."""
+
+
 class _StateSaver(BaseReporter):
     """Salva o TrainingState no fim de cada geração e acompanha o melhor genoma de todas."""
 
@@ -73,10 +89,12 @@ class _StateSaver(BaseReporter):
         path: Path,
         stats: neat.StatisticsReporter,
         best_genome: neat.DefaultGenome | None,
+        patience: int | None,
     ) -> None:
         self.path = path
         self.stats = stats
         self.best_genome = best_genome
+        self.patience = patience
         self.generation = 0
 
     def start_generation(self, generation: int) -> None:
@@ -107,6 +125,11 @@ class _StateSaver(BaseReporter):
             )
         finally:
             species_set.reporters = reporters
+        # A parada vem depois do salvamento: o arquivo já guarda esta geração.
+        if self.patience is not None:
+            improved_at = last_improvement(self.stats)
+            if improved_at is not None and self.generation - improved_at >= self.patience:
+                raise TrainingStalled
 
 
 def _restore_population(state: TrainingState, config: neat.Config) -> neat.Population:
@@ -135,10 +158,13 @@ def run_training(
     state_path: str | Path,
     config_path: str | Path = CONFIG_PATH,
     n_generations: int | None = None,
+    patience: int | None = None,
 ) -> TrainingState | None:
     """Treina a partir do estado em `state_path`, ou do zero se ele não existir.
 
     Roda `n_generations` gerações, ou até o fitness_threshold do cfg com None.
+    Com `patience`, para antes quando o melhor genoma passa `patience` gerações
+    sem melhorar, contando também as sessões anteriores.
     O Ctrl+C encerra o treino mantendo a última geração completa. O cfg vale
     sempre na versão atual do arquivo, inclusive ao continuar um treino.
     Retorna o estado salvo, ou None se nenhuma geração terminou.
@@ -150,13 +176,22 @@ def run_training(
         state = load_state(state_path)
         population = _restore_population(state, config)
         stats, best_genome = state.stats, state.best_genome
+        improved_at = last_improvement(stats)
+        if patience is not None and improved_at is not None:
+            stalled_for = state.generation - 1 - improved_at
+            if stalled_for >= patience:
+                print(
+                    f"O melhor genoma não melhora desde a geração {improved_at} "
+                    f"({stalled_for} gerações, paciência {patience}): nada a treinar."
+                )
+                return state
     else:
         population = neat.Population(config)
         stats, best_genome = neat.StatisticsReporter(), None
 
     population.add_reporter(neat.StdOutReporter(True))
     population.add_reporter(stats)
-    population.add_reporter(_StateSaver(state_path, stats, best_genome))
+    population.add_reporter(_StateSaver(state_path, stats, best_genome, patience))
 
     window_set = build_window_set(sequences, window_size(config))
 
@@ -171,5 +206,10 @@ def run_training(
         population.run(evaluate_population, n_generations)
     except KeyboardInterrupt:
         print("\nTreino pausado. A geração em andamento foi descartada.")
+    except TrainingStalled:
+        print(
+            f"\nTreino parado: o melhor genoma não melhora desde a geração "
+            f"{last_improvement(stats)} (paciência {patience})."
+        )
 
     return load_state(state_path) if state_path.exists() else None
