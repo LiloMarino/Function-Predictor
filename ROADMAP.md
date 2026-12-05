@@ -18,15 +18,16 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F14](#f14) | — | — | — |
+| **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F14](#f14), [F15](#f15) | — | — | — |
 | **N2** | — | Rodar evolução de topologia com populações grandes em tempo razoável ⭐ | — | [F2](#f2), [F14](#f14) | — | — | — |
-| **N3** | — | Saber se uma rede aproxima f(x) dentro e fora do intervalo de treino | — | [F11](#f11) | — | — | — |
-| **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | [F12](#f12) | — | — | — |
+| **N3** | — | Saber se uma rede aproxima f(x) dentro e fora do intervalo de treino | — | [F11](#f11), [F15](#f15) | — | — | — |
+| **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | [F12](#f12), [F15](#f15) | — | — | — |
 | **N5** | — | Acompanhar e entender cada treino | — | — | — | — | — |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 | — | — | — | 🔍 |
-| [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 | — | — | — | 🔍 |
-| [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | M3 | — | — | — | 🔍 |
+| [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 | — | Médio | Bom | ⏳ |
+| [**F12**](#f12) | Feature | Busca simbólica (PySR) como método da grade | M3 | — | Médio | Bom | ⏳ |
 | [**F14**](#f14) | Manutenção | Migrar o experimento "próximo valor" para o TensorNEAT | M1 | — | Médio | Bom | 💤 |
+| [**F15**](#f15) | Feature | Grade problema × método: qualquer problema com qualquer método | M3 | — | Alto | Bom | ⏳ |
 
 <details>
 <summary><strong>Concluído / decidido / descartado (1 item — clique pra expandir)</strong></summary>
@@ -46,8 +47,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F2**](#f2) | Performance | O próximo gargalo depois do avaliador vetorizado | M1 · 2º | 0 | — | — | 🔍 |
-| [**F11**](#f11) | Feature | Experimento aproximar f(x) | M3 · 1º | 0 | — | — | 🔍 |
-| [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | M3 · 2º | 0 | — | — | 🔍 |
+| [**F15**](#f15) | Feature | Grade problema × método: qualquer problema com qualquer método | M3 · 1º | 2 | Alto | Bom | ⏳ |
 
 ---
 
@@ -74,18 +74,40 @@
 >
 > **Serve:** N3, N4
 >
-> **Progresso:** 0/2 concluídos
+> **Progresso:** 0/3 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | — | 🔍 Em avaliação |
-| 2 | [**F12**](#f12) | Feature | Experimento descobrir a fórmula (regressão simbólica) | — | 🔍 Em avaliação |
+| 1 | [**F15**](#f15) | Feature | Grade problema × método: qualquer problema com qualquer método | — | ⏳ Pendente |
+| 2 | [**F11**](#f11) | Feature | Experimento aproximar f(x) | [F15](#f15) | ⏳ Pendente |
+| 3 | [**F12**](#f12) | Feature | Busca simbólica (PySR) como método da grade | [F15](#f15) | ⏳ Pendente |
 
 ---
 
 ## ⏳ Pendente
 
-> Nenhum item neste status.
+| ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **F11** | Feature | Experimento aproximar f(x) | N3 | — | M3 | [F15](#f15) | Médio | Baixo | Alto | Bom |
+| **F12** | Feature | Busca simbólica (PySR) como método da grade | N4 | — | M3 | [F15](#f15) | Médio | Médio | Alto | Bom |
+| **F15** | Feature | Grade problema × método: qualquer problema com qualquer método | N1, N3, N4 | — | M3 | — | Alto | Médio | Alto | Bom |
+
+<a id="f11"></a>
+**F11 — Experimento aproximar f(x).** Um problema novo na grade do F15: entrada x, saída f(x), um treino por função (`--problem fx --function <nome>`), com qualquer método da grade. As 8 funções do projeto (reta, quadrática, cúbica, quártica, exponencial, log, seno, cosseno), uma instância de cada com parâmetros sorteados por semente fixa; treino em x de 0 a 40 com 200 pontos; avaliação "dentro" em pontos entre os de treino e "fora" em x de 40 a 60.
+
+Plano: o problema gera os pontos e a normalização fixa pelo intervalo de treino, e o notebook `notebooks/fx.ipynb` abre um treino: a curva real contra a do modelo com a faixa de treino sombreada, o MSE dentro e fora, e a régua de um polinômio de grau 4 ajustado por mínimos quadrados nos mesmos pontos (exato nos polinômios, sem chance nas senoides fora do intervalo). As seções do método aparecem como no próximo valor. Protocolo para o usuário rodar, documentado com os comandos: as 8 funções com NEAT, NEAT com Adam e MLP com poda. Critério, medido no treino que o usuário roda: MSE dentro e fora por função e método, contra a régua do polinômio.
+
+<a id="f12"></a>
+**F12 — Busca simbólica (PySR) como método da grade.** O experimento C vira método: o PySR recebe as entradas e os alvos de qualquer problema e devolve uma expressão. No f(x) ela é a fórmula da função, comparável com a real; no próximo valor é uma regra de recorrência, comparável com as diferenças finitas. Vocabulário amplo, que não entrega a resposta: + − × ÷ potência sin cos exp log sqrt abs.
+
+Plano: `--method pysr` no comando do F15, com as opções do PySR (iterações, `--minutes`), salvamento e retomada pelo `warm_start` do próprio PySR; o PySR baixa o Julia sozinho no primeiro uso. Cada função do gerador passa a dar a própria fórmula a partir dos parâmetros sorteados, e o notebook do f(x) mostra a fórmula real ao lado da achada, o MSE dentro e fora e se a forma bate (as mesmas operações, com constantes próximas). Protocolo para o usuário rodar, documentado com os comandos: as 8 funções do f(x) e o próximo valor. Critério, medido no treino que o usuário roda: em quantas das 8 funções a forma bate, e o MSE dentro e fora contra os outros métodos.
+
+<a id="f15"></a>
+**F15 — Grade problema × método: qualquer problema treinado com qualquer método.** Os experimentos A (próximo valor), B (aproximar f(x)) e C (descobrir a fórmula) e as ideias testadas até aqui (NEAT, NEAT com Adam, rede comum podada) se cruzam: um **problema** é um conjunto de dados com o próprio jeito de medir o erro, e um **método** é um jeito de treinar um modelo nesses dados. O usuário decidiu que C vira método (a busca simbólica do F12), que o comando é um só e que o notebook é um por problema, abrindo um treino de cada vez com as seções do método daquele treino.
+
+Plano: um comando `uv run train --problem <problema> --method <método> --run <nome>`, no lugar do `train-next-value`, com opções comuns (`--seed`, `--minutes`) e as de cada método (NEAT: `--generations`, `--patience`, `--tune-steps`, `--tune-mode`, `--set`; MLP: camadas ocultas e poda); uma opção de outro método para com erro. Os treinos ficam em `runs/<problema>/<nome>/`, o método e as opções ficam gravados no treino, a retomada com opções diferentes para com erro, e o treino `main` que já existe continua abrindo como "próximo valor com NEAT", com a retomada idêntica de hoje. O problema define as entradas (a janela de 10 do próximo valor; o x do f(x)) e o NEAT recebe o número de entradas dele por cima do `config/neat.cfg`, que segue único. Entram dois métodos: o NEAT de hoje (com e sem a afinação do F5) e a MLP com poda do F13, que sai do benchmark e vira método, com pausa e retomada; o `benchmarks/dense_prune.py` passa a usar o método, com uma definição só. O problema "próximo valor" é o primeiro da grade, e o notebook dele mostra as seções gerais (dados, tabela contra as réguas, erro de um passo, extrapolação) para qualquer método e as do NEAT (evolução, espécies, DNA) só nos treinos de NEAT.
+
+Verificação curta (10 minutos no total): o treino `main` abre sem mudança, o NEAT pelo comando novo dá o mesmo treino bit a bit que o `train-next-value` dava, a MLP retoma idêntica, e o notebook roda num treino de cada método. Critério, medido no treino que o usuário roda: as réguas do F13 (MSE de teste de 0,00004 a 0,00012 com a rede podada) reproduzidas pelo comando novo.
 
 ---
 
@@ -94,19 +116,11 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Falta |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F2** | Performance | O próximo gargalo depois do avaliador vetorizado | N2 | — | M1 | — | Decidir se a especiação do neat-python vale a otimização depois que o F3 escolheu o TensorNEAT: em população de 1.000 a 3.000 com teto de 50 nós o neat-python mediu mais rápido, então depende de se vamos treinar populações pequenas. Se não, descartar. |
-| **F11** | Feature | Experimento aproximar f(x) | N3 | — | M3 | — | Escopo: NEAT ou rede comum treinada por gradiente, quantas funções, e como mostrar o erro dentro e fora do intervalo de treino. |
-| **F12** | Feature | Experimento descobrir a fórmula (regressão simbólica) | N4 | — | M3 | — | Escolher a ferramenta (PySR é a candidata) e o vocabulário de operações, e decidir se a entrada é a janela de valores ou os pares (x, y). |
 
 <a id="f2"></a>
 **F2 — O próximo gargalo depois do avaliador vetorizado.** Com o avaliador de F1, a geração de 3.000 genomas leva 1,17 s: 0,60 s de avaliação e 0,55 s do resto do neat-python (especiação, que compara genomas par a par em Python, e reprodução). Com 1.000: 0,18 s de avaliação e 0,13 s do resto. Acima de 3.000 o resto tende a dominar, porque a especiação cresce com população × espécies.
 
 Candidatos: (a) avaliar em paralelo **por lotes**, um lote de genomas por processo em vez de um genoma por vez, com as janelas carregadas uma vez em cada processo; o `ParallelEvaluator` genoma a genoma ficou mais lento que o serial (população 1.000: 0,57 s contra 0,33 s) e, mesmo perfeito, só acelera a parte da avaliação; (b) otimizar a especiação do neat-python (cache das distâncias entre genomas); (c) ficar com o motor que F3 escolher.
-
-<a id="f11"></a>
-**F11 — Experimento aproximar f(x).** Uma rede por função, com entrada x e saída f(x), treinada num intervalo e testada dentro e fora dele. Ganha módulo e notebook próprios, no mesmo formato do "próximo valor" (comando de treino no terminal, notebook só carrega).
-
-<a id="f12"></a>
-**F12 — Experimento descobrir a fórmula.** Uma busca simbólica que devolve uma expressão para cada sequência e é comparada com a fórmula real e com as redes dos outros experimentos. Ganha módulo e notebook próprios.
 
 ---
 
