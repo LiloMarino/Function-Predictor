@@ -94,7 +94,7 @@ def main() -> None:
 
     started = time.perf_counter()
     with tempfile.TemporaryDirectory() as folder:
-        state = run_mlp_training(
+        state, _ = run_mlp_training(
             train,
             Path(folder) / "state.pkl",
             MlpSettings(prune=True, seed=args.seed),

@@ -221,7 +221,7 @@ def run_mlp_training(
     minutes: float | None = None,
     problem_options: ProblemOptions = (),
     test_sets: dict[str, DataSet] | None = None,
-) -> MlpState | None:
+) -> tuple[MlpState | None, bool]:
     """Treina em `train_set` a partir do estado em `state_path`, ou do zero se ele não existir.
 
     O estado é salvo a cada época. Com `minutes`, para depois de salvar a época em
@@ -229,7 +229,7 @@ def run_mlp_training(
     Ctrl+C mantém a última época salva. `settings` None usa os gravados no estado,
     ou o padrão num treino novo. `test_sets` só entram na curva (o `test_mse` de cada
     rodada, por nome de conjunto); a poda decide pela validação.
-    Retorna o estado salvo, ou None se nenhuma época terminou.
+    Retorna o estado salvo (ou None se nenhuma época terminou) e se o Ctrl+C interrompeu o treino.
     """
     state_path = Path(state_path)
     state: MlpState | None = load_state_file(state_path) if state_path.exists() else None
@@ -244,13 +244,13 @@ def run_mlp_training(
     if state is not None:
         if state.finished:
             print("O treino já terminou: nada a treinar.")
-            return state
+            return state, False
         if minutes is not None and state.elapsed_seconds >= minutes * 60:
             print(
                 f"O treino já somou {state.elapsed_seconds / 60:.2f} minutos "
                 f"(limite {minutes:g}): nada a treinar."
             )
-            return state
+            return state, False
     else:
         state = _initial_state(train_set.inputs.shape[1], settings, problem_options)
 
@@ -268,6 +268,7 @@ def run_mlp_training(
 
     elapsed_before = state.elapsed_seconds
     started_at = time.monotonic()
+    interrupted = False
     try:
         while not state.finished:
             _train_epoch(net, optimizer, state.masks, inputs, targets, generator)
@@ -301,6 +302,7 @@ def run_mlp_training(
                 print(f"\nTreino parado: o limite de {minutes:g} minutos de relógio foi atingido.")
                 break
     except KeyboardInterrupt:
+        interrupted = True
         print("\nTreino pausado. A época em andamento foi descartada.")
 
-    return load_state_file(state_path) if state_path.exists() else None
+    return (load_state_file(state_path) if state_path.exists() else None), interrupted

@@ -22,6 +22,7 @@ def parse_hidden(text: str) -> tuple[int, ...]:
 
 class MlpMethod:
     name = "mlp"
+    summary = "rede densa treinada com Adam e depois podada"
     option_names = ("hidden", "prune")
 
     def owns(self, state: Any) -> bool:
@@ -50,7 +51,7 @@ class MlpMethod:
         seed: int | None,
         minutes: float | None,
         args: argparse.Namespace,
-    ) -> None:
+    ) -> bool:
         # O PyTorch carrega só quando o método treina: o NEAT puro e o notebook
         # dispensam os segundos de importação.
         from function_predictor.mlp_core.trainer import run_mlp_training
@@ -67,7 +68,7 @@ class MlpMethod:
         else:
             print(f"Treino novo '{run}', salvo a cada época em {shown_path}")
         print("Ctrl+C pausa; rodar o mesmo comando de novo continua.\n")
-        state = run_mlp_training(
+        state, interrupted = run_mlp_training(
             train_set,
             state_path,
             settings=settings,
@@ -75,7 +76,7 @@ class MlpMethod:
             problem_options=problem_options,
         )
         if state is None or not state.curve:
-            return
+            return interrupted
 
         pruned = state.curve[state.pruned_round]
         print(
@@ -83,6 +84,7 @@ class MlpMethod:
             f"Rede escolhida: rodada {pruned.round}, {pruned.live_connections} conexões vivas "
             f"({pruned.live_percent:.1f}%), MSE de validação {pruned.validation_mse:.5f}."
         )
+        return interrupted
 
     def model(self, state: MlpState, train_set: DataSet) -> Model:
         from function_predictor.mlp_core.trainer import pruned_model

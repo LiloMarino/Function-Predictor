@@ -41,6 +41,7 @@ def function_of(options: ProblemOptions) -> str:
 class FxProblem:
     name = "fx"
     folder = "fx"
+    summary = "vê x e prevê f(x), numa das 8 funções"
     option_names = (FUNCTION_KEY,)
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:

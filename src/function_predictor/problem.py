@@ -34,6 +34,7 @@ class DataSet:
 class Problem(Protocol):
     name: str  # valor de --problem
     folder: str  # pasta em runs/
+    summary: str  # o que o problema pede ao modelo, em uma linha
 
     @property
     def option_names(self) -> tuple[str, ...]:

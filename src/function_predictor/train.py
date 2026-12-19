@@ -1,5 +1,6 @@
 """Comando `train`: treina qualquer problema com qualquer método, salvando o estado a cada passo.
 
+    uv run train                                                          # sozinho, num terminal: abre o passo a passo guiado
     uv run train --problem next-value --method neat --run main
     uv run train --problem next-value --method neat --generations 100   # mais 100 gerações e para
     uv run train --problem next-value --method neat --tune-steps 20     # afina os pesos com 20 passos de Adam
@@ -14,11 +15,16 @@ Um treino que já tem estado salvo continua de onde parou, com as opções com q
 foi gravado; continuar com opções diferentes, ou com outro método, para com erro.
 No NEAT, --new-phase troca as opções a partir da geração atual: o treino guarda uma
 fase para cada trecho (preset, --set, --tune-steps, --tune-mode).
+
+Sem nenhum argumento, num terminal, abre o passo a passo guiado (interactive.py), que monta
+as linhas de comando acima e as roda uma depois da outra. Com qualquer argumento, ou fora
+de um terminal, vale a linha de comando.
 """
 
 from __future__ import annotations
 
 import argparse
+import sys
 
 from function_predictor.methods import METHODS, method_of
 from function_predictor.problems import PROBLEMS
@@ -31,7 +37,8 @@ def option_flag(dest: str) -> str:
     return "--" + dest.replace("_", "-")
 
 
-def main() -> None:
+def run_train(argv: list[str]) -> bool:
+    """Treina o que `argv` pede, como a linha de comando. Devolve True quando o Ctrl+C interrompeu o treino."""
     parser = argparse.ArgumentParser(
         prog="train",
         description="Treina um problema com um método, salvando o estado para pausar e continuar.",
@@ -51,7 +58,7 @@ def main() -> None:
         problem.add_arguments(parser)
     for method in METHODS.values():
         method.add_arguments(parser)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     problem = PROBLEMS[args.problem]
     method = METHODS[args.method]
@@ -78,7 +85,7 @@ def main() -> None:
             )
 
     try:
-        method.train(
+        return method.train(
             problem,
             problem.read_options(args),
             args.run,
@@ -89,6 +96,17 @@ def main() -> None:
         )
     except InvalidSettings as error:
         parser.exit(2, f"{parser.prog}: erro: {error}\n")
+
+
+def main(argv: list[str] | None = None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
+    # Sem argumentos e com terminal de verdade, o passo a passo monta os argumentos; nos demais casos vale a linha de comando.
+    if not argv and sys.stdin.isatty() and sys.stdout.isatty():
+        from function_predictor.interactive import guided_training
+
+        guided_training()
+        return
+    run_train(argv)
 
 
 if __name__ == "__main__":

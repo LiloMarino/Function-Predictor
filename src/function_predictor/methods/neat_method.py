@@ -34,6 +34,7 @@ def parse_override(text: str) -> tuple[str, str]:
 
 class NeatMethod:
     name = "neat"
+    summary = "evolui a forma e os pesos da rede"
     option_names = ("generations", "patience", "tune_steps", "tune_mode", "set", "preset", "new_phase")
 
     def owns(self, state: Any) -> bool:
@@ -87,7 +88,7 @@ class NeatMethod:
         seed: int | None,
         minutes: float | None,
         args: argparse.Namespace,
-    ) -> None:
+    ) -> bool:
         state = load_state(state_path) if state_path.exists() else None
         phase = resolve_phase(
             state,
@@ -109,7 +110,7 @@ class NeatMethod:
         else:
             print(f"Treino novo '{run}', salvo a cada geração em {shown_path}")
         print("Ctrl+C pausa; rodar o mesmo comando de novo continua.\n")
-        state = run_training(
+        state, interrupted = run_training(
             train_set,
             state_path,
             n_generations=args.generations,
@@ -119,13 +120,14 @@ class NeatMethod:
             problem_options=problem_options,
         )
         if state is None or state.best_genome is None or state.best_genome.fitness is None:
-            return
+            return interrupted
 
         fitness = state.best_genome.fitness
         print(
             f"\nSalvo: '{run}', {state.generation} gerações. "
             f"Melhor fitness {fitness:.4f} (MSE {1 / fitness - 1:.4f})."
         )
+        return interrupted
 
     def model(self, state: TrainingState, train_set: DataSet) -> Model:
         if state.best_genome is None:

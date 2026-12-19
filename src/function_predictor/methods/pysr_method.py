@@ -15,6 +15,7 @@ from function_predictor.run_state import load_state_file, resolve_problem_option
 
 class PysrMethod:
     name = "pysr"
+    summary = "busca simbólica: procura a fórmula"
     option_names = ("iterations", "parallel")
 
     def owns(self, state: Any) -> bool:
@@ -45,7 +46,7 @@ class PysrMethod:
         seed: int | None,
         minutes: float | None,
         args: argparse.Namespace,
-    ) -> None:
+    ) -> bool:
         # O PySR carrega o Julia (alguns segundos, e na primeira vez a instalação) só quando o método treina.
         from function_predictor.pysr_core.trainer import hall_of_fame, run_pysr_training
 
@@ -62,7 +63,7 @@ class PysrMethod:
         else:
             print(f"Treino novo '{run}', salvo a cada bloco de iterações em {shown_path}")
         print("Ctrl+C pausa; rodar o mesmo comando de novo continua.\n")
-        state = run_pysr_training(
+        state, interrupted = run_pysr_training(
             train_set,
             state_path,
             settings=settings,
@@ -71,10 +72,11 @@ class PysrMethod:
             problem_options=problem_options,
         )
         if state is None:
-            return
+            return interrupted
 
         print(f"\nSalvo: '{run}', {state.iterations} iterações. Hall da fama:")
         print(hall_of_fame(state.regressor).to_string(index=False))
+        return interrupted
 
     def model(self, state: PysrState, train_set: DataSet) -> Model:
         from function_predictor.pysr_core.trainer import trained_model

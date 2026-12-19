@@ -35,7 +35,7 @@ Requer [uv](https://docs.astral.sh/uv/).
 uv sync                    # cria o .venv com Python 3.13 e instala o pacote em modo editável (inclui o PyTorch, usado na afinação)
 ```
 
-**1. Treinar no terminal.** Um comando só treina qualquer método em qualquer problema: `--problem` escolhe o problema, `--method` o método e `--run` o nome do treino (padrão `main`). O console mostra o andamento.
+**1. Treinar no terminal.** Um comando só treina qualquer método em qualquer problema: `--problem` escolhe o problema, `--method` o método e `--run` o nome do treino (padrão `main`). O console mostra o andamento. `uv run train` sozinho, num terminal, abre o modo guiado: um passo a passo (problema, função, método, treino novo ou continuar, opções, duração) que mostra o comando equivalente e pergunta "Rodar?".
 
 ```bash
 uv run train --problem next-value --method neat --run main     # treina até o Ctrl+C ou até o fitness_threshold do cfg

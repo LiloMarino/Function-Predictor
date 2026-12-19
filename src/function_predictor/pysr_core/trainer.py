@@ -89,7 +89,7 @@ def run_pysr_training(
     iterations: int = 0,
     minutes: float | None = None,
     problem_options: ProblemOptions = (),
-) -> PysrState | None:
+) -> tuple[PysrState | None, bool]:
     """Treina em `train_set` a partir do estado em `state_path`, ou do zero se ele não existir.
 
     Roda `iterations` iterações nesta sessão, em blocos de BLOCK_ITERATIONS (o último
@@ -97,7 +97,7 @@ def run_pysr_training(
     Com `minutes`, para depois do bloco em que o treino soma esse tempo de relógio,
     contando as sessões anteriores. O Ctrl+C descarta o bloco em andamento e mantém o
     último salvo. `settings` None usa os gravados no estado, ou o padrão num treino novo.
-    Retorna o estado salvo, ou None se nenhum bloco terminou.
+    Retorna o estado salvo (ou None se nenhum bloco terminou) e se o Ctrl+C interrompeu o treino.
     """
     state_path = Path(state_path)
     state: PysrState | None = load_state_file(state_path) if state_path.exists() else None
@@ -114,7 +114,7 @@ def run_pysr_training(
             f"O treino já somou {state.elapsed_seconds / 60:.2f} minutos "
             f"(limite {minutes:g}): nada a treinar."
         )
-        return state
+        return state, False
 
     regressor = state.regressor if state else build_regressor(settings)
     point_to_run_folder(regressor, state_path)
@@ -122,12 +122,14 @@ def run_pysr_training(
     iterations_before = state.iterations if state else 0
     started_at = time.monotonic()
     done = 0
+    interrupted = False
     try:
         while done < iterations:
             block = min(BLOCK_ITERATIONS, iterations - done)
             regressor.set_params(niterations=block)
             regressor.fit(train_set.inputs, train_set.targets)
             if regressor.interrupted_:  # pyright: ignore[reportAttributeAccessIssue]
+                interrupted = True
                 print("\nTreino pausado. O bloco em andamento foi descartado.")
                 break
             done += block
@@ -151,6 +153,7 @@ def run_pysr_training(
                 print(f"\nTreino parado: o limite de {minutes:g} minutos de relógio foi atingido.")
                 break
     except KeyboardInterrupt:
+        interrupted = True
         print("\nTreino pausado. O bloco em andamento foi descartado.")
 
-    return load_state_file(state_path) if state_path.exists() else None
+    return (load_state_file(state_path) if state_path.exists() else None), interrupted

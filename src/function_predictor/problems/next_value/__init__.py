@@ -58,6 +58,7 @@ def build_test_sequences(n_points: int = N_POINTS) -> list[SequenceSample]:
 class NextValueProblem:
     name = "next-value"
     folder = "next_value"
+    summary = "vê uma janela de valores e prevê o próximo"
     option_names = ()
 
     def add_arguments(self, parser: argparse.ArgumentParser) -> None:

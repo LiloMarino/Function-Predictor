@@ -93,6 +93,12 @@ def preset_names(presets_dir: Path = PRESETS_DIR) -> list[str]:
     return sorted(path.stem for path in presets_dir.glob("*.cfg"))
 
 
+def preset_description(name: str, presets_dir: Path = PRESETS_DIR) -> str:
+    """A primeira linha do arquivo do preset, que é o comentário que o descreve."""
+    with open(presets_dir / f"{name}.cfg", encoding="utf-8") as f:
+        return f.readline().lstrip("#").strip()
+
+
 def read_preset(
     name: str,
     presets_dir: Path = PRESETS_DIR,
@@ -432,7 +438,7 @@ def run_training(
     minutes: float | None = None,
     phase: TrainingPhase | None = None,
     problem_options: ProblemOptions = (),
-) -> TrainingState | None:
+) -> tuple[TrainingState | None, bool]:
     """Treina em `train_set` a partir do estado em `state_path`, ou do zero se ele não existir.
 
     Roda `n_generations` gerações, ou até o fitness_threshold do cfg com None.
@@ -447,7 +453,7 @@ def run_training(
     O Ctrl+C encerra o treino mantendo a última geração completa. O cfg base vale
     sempre na versão atual do arquivo, inclusive ao continuar um treino; o preset
     vale na cópia gravada na fase.
-    Retorna o estado salvo, ou None se nenhuma geração terminou.
+    Retorna o estado salvo (ou None se nenhuma geração terminou) e se o Ctrl+C interrompeu o treino.
     """
     state_path = Path(state_path)
     state = load_state(state_path) if state_path.exists() else None
@@ -478,13 +484,13 @@ def run_training(
                     f"O melhor genoma não melhora desde a geração {improved_at} "
                     f"({stalled_for} gerações, paciência {patience}): nada a treinar."
                 )
-                return state
+                return state, False
         if minutes is not None and elapsed_before >= minutes * 60:
             print(
                 f"O treino já somou {elapsed_before / 60:.2f} minutos "
                 f"(limite {minutes:g}): nada a treinar."
             )
-            return state
+            return state, False
     else:
         population = neat.Population(config)
         stats, best_genome, elapsed_before = neat.StatisticsReporter(), None, 0.0
@@ -504,9 +510,11 @@ def run_training(
             # O neat-python inicia `fitness = None` sem anotação, e o pyright infere o tipo None.
             genome.fitness = _fitness(genome, config, train_set, settings)  # pyright: ignore[reportAttributeAccessIssue]
 
+    interrupted = False
     try:
         population.run(evaluate_population, n_generations)
     except KeyboardInterrupt:
+        interrupted = True
         print("\nTreino pausado. A geração em andamento foi descartada.")
     except TrainingStalled:
         print(
@@ -516,7 +524,7 @@ def run_training(
     except TimeLimitReached:
         print(f"\nTreino parado: o limite de {minutes:g} minutos de relógio foi atingido.")
 
-    return load_state(state_path) if state_path.exists() else None
+    return (load_state(state_path) if state_path.exists() else None), interrupted
 
 
 def _fitness(

@@ -12,6 +12,7 @@ from function_predictor.problem import DataSet, Problem, ProblemOptions
 
 class Method(Protocol):
     name: str  # valor de --method
+    summary: str  # o que o método faz, em uma linha
 
     @property
     def option_names(self) -> tuple[str, ...]:
@@ -35,8 +36,11 @@ class Method(Protocol):
         seed: int | None,
         minutes: float | None,
         args: argparse.Namespace,
-    ) -> None:
-        """Treina `problem` (continuando o estado em `state_path`, se existir), salvando o estado a cada passo."""
+    ) -> bool:
+        """Treina `problem` (continuando o estado em `state_path`, se existir), salvando o estado a cada passo.
+
+        Devolve True quando o Ctrl+C interrompeu o treino.
+        """
         ...
 
     def model(self, state: Any, train_set: DataSet) -> Model:
