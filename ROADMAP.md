@@ -25,16 +25,16 @@
 | **N5** | — | Acompanhar e entender cada treino | — | — | — | — | — |
 | **N6** | — | Rodar um treino sem decorar comandos | — | [F16](#f16), [F17](#f17), [F18](#f18) | — | — | — |
 | [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 | — | Médio | Bom | ⏳ |
-| [**F16**](#f16) | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | M4 | — | Médio | Bom | ⏳ |
 | [**F17**](#f17) | Feature | Treino guiado no terminal | M4 | — | Médio | Bom | ⏳ |
 | [**F18**](#f18) | Docs | README enxuto, com a referência de treino em docs | M4 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (1 item — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (2 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **D2** | — | Motor de NEAT: neat-python | — | [F2](#f2), [F16](#f16) | — | — | ✅ |
+| [**F16**](#f16) | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | M4 | — | — | — | ✅ |
 
 </details>
 
@@ -46,7 +46,7 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F16**](#f16) | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | M4 · 1º | 2 | Médio | Bom | ⏳ |
+| [**F17**](#f17) | Feature | Treino guiado no terminal | M4 · 2º | 1 | Médio | Bom | ⏳ |
 | [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 · 2º | 0 | Médio | Bom | ⏳ |
 
 ---
@@ -59,11 +59,11 @@
 >
 > **Serve:** N6, N1
 >
-> **Progresso:** 0/3 concluídos
+> **Progresso:** 1/3 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F16**](#f16) | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | — | ⏳ Pendente |
+| 1 | [**F16**](#f16) | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | — | ✅ Concluído |
 | 2 | [**F17**](#f17) | Feature | Treino guiado no terminal | [F16](#f16) | ⏳ Pendente |
 | 3 | [**F18**](#f18) | Docs | README enxuto, com a referência de treino em docs | [F17](#f17) | ⏳ Pendente |
 
@@ -88,7 +88,6 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F2** | Performance | Especiação do neat-python em população grande | N2 | D2 | M1 | — | Médio | Médio | Alto | Bom |
-| **F16** | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | N1, N6 | D2 | M4 | — | Médio | Médio | Alto | Bom |
 | **F17** | Feature | Treino guiado no terminal | N6 | — | M4 | [F16](#f16) | Médio | Baixo | Alto | Bom |
 | **F18** | Docs | README enxuto, com a referência de treino em docs | N6 | — | M4 | [F17](#f17) | Baixo | Baixo | Médio | Bom |
 
@@ -98,15 +97,6 @@
 Plano, pela skill `performance-tuning`: (1) o usuário roda `uv run train --problem next-value --method neat --run especiacao_10k --seed 1 --generations 100 --set pop_size=10000 --set no_fitness_termination=True`, que salva a população a cada geração; (2) a medição parte de uma cópia desse treino na geração 100 e cronometra 5 gerações a mais, código antigo num worktree lado a lado com o novo, 2 rodadas, o que cabe em 10 minutos; um cProfile de uma dessas gerações separa avaliação, distância entre genomas, especiação e reprodução; (3) atacar o que o perfil apontar entre os candidatos: cache das distâncias já calculadas, distância calculada sobre vetores numpy dos genes em vez de dicionários, e comparar primeiro com a espécie da geração anterior; (4) conferir a saída: mesmas espécies e mesmo melhor genoma bit a bit, direto e pausado no meio.
 
 **Aceite:** as 5 gerações a partir da geração 100 da população 10.000 em menos da metade do tempo do código atual, com a mesma população bit a bit.
-
-<a id="f16"></a>
-**F16 — Presets de NEAT em arquivo, com fases gravadas no treino.** O usuário passa a escolher uma configuração pronta de NEAT pelo nome (`--preset explore` ou `--preset refine`) e a trocar de preset no meio de um treino, por exemplo explorar nas primeiras 200 gerações e refinar depois, com cada trecho registrado no treino.
-
-Mecanismo: cada preset é um arquivo em `config/presets/<nome>.cfg` com só as chaves que mudam em relação ao `config/neat.cfg`, que segue como base. A ordem de quem vence é base < preset < `--set` < entradas do problema, pelo mesmo caminho de sobreposição por nome de chave que o `--set` já usa. O treino passa a gravar uma lista de fases (geração de início, nome do preset, os valores do preset naquele momento, `--set`, `--tune-steps`, `--tune-mode`). Continuar com os mesmos valores segue a fase atual. Valores diferentes continuam parando com erro, e `--new-phase` abre uma fase nova na geração atual: assim a troca é sempre deliberada, e pausar e continuar dá o mesmo treino que rodar direto, inclusive atravessando a troca. Os valores do preset ficam copiados na fase: editar o arquivo depois não muda um treino já feito, e continuar com o arquivo editado pede `--new-phase`. Os treinos que já existem abrem como uma fase só, sem preset. O notebook marca o início de cada fase nos gráficos de evolução e de espécies e lista as fases numa tabela. Módulos: `neat_core/trainer.py` (fases no estado e na checagem), `methods/neat_method.py` (opções), `neat_core/visualizer.py` e os dois notebooks, `docs/NEAT_GUIDE.md` (uma seção com cada valor dos presets e o porquê).
-
-Valores. `explore`: população 1.000; `node_add_prob` 0,5, `conn_add_prob` 0,5, `conn_delete_prob` 0,25, `node_delete_prob` 0,1; `activation_mutate_rate` 0,2; `aggregation_mutate_rate` 0,1; `weight_mutate_power` e `bias_mutate_power` 1,0; response mutando (taxa 0,5, força 0,5); limites de peso, bias e response em ±300; `compatibility_threshold` 3,0. `refine`: população 1.000 e `compatibility_threshold` 3,0 (iguais ao explore, para a troca não refazer as espécies); estrutura quase parada (`node_add_prob` 0,02, `conn_add_prob` 0,05, `node_delete_prob` 0,02, `conn_delete_prob` 0,05); funções fixas (`activation_mutate_rate` e `aggregation_mutate_rate` 0, response sem mutar); pesos e bias com força 0,1 e sem sorteio do zero (`replace_rate` 0); `max_stagnation` 50. O refinar combina com `--tune-steps 20`, que afina os pesos por gradiente. O `config/neat.cfg` volta aos valores dos protocolos (população 300), que os treinos em andamento releem ao continuar.
-
-Verificação em escala reduzida: explore por 3 gerações e refine por 3 com `--new-phase`, direto e pausado no meio de cada fase, dão o mesmo histórico e a mesma população bit a bit; um treino que já existe abre e continua sem mudança; o notebook roda num treino com duas fases. Serve N1 e N6; condicionado por D2.
 
 <a id="f17"></a>
 **F17 — Treino guiado no terminal.** `uv run train` sem opções, num terminal, abre um passo a passo que só oferece combinações válidas e termina rodando o treino. Com opções, o comando segue como hoje, e o `--set` continua só na linha de comando.
@@ -134,7 +124,18 @@ Mecanismo, no modelo do painel dos repositórios SupremeBackup e kara: questiona
 
 ## ✅ Concluído
 
-> Nenhum item neste status.
+| ID | Tipo | Resumo | Serve | D# | Marco |
+| --- | --- | --- | --- | --- | --- |
+| **F16** | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | N1, N6 | D2 | M4 |
+
+<a id="f16"></a>
+**F16 — Presets de NEAT em arquivo, com fases gravadas no treino.** O usuário passa a escolher uma configuração pronta de NEAT pelo nome (`--preset explore` ou `--preset refine`) e a trocar de preset no meio de um treino, por exemplo explorar nas primeiras 200 gerações e refinar depois, com cada trecho registrado no treino.
+
+Mecanismo: cada preset é um arquivo em `config/presets/<nome>.cfg` com só as chaves que mudam em relação ao `config/neat.cfg`, que segue como base. A ordem de quem vence é base < preset < `--set` < entradas do problema, pelo mesmo caminho de sobreposição por nome de chave que o `--set` já usa. O treino passa a gravar uma lista de fases (geração de início, nome do preset, os valores do preset naquele momento, `--set`, `--tune-steps`, `--tune-mode`). Continuar com os mesmos valores segue a fase atual. Valores diferentes continuam parando com erro, e `--new-phase` abre uma fase nova na geração atual: assim a troca é sempre deliberada, e pausar e continuar dá o mesmo treino que rodar direto, inclusive atravessando a troca. Os valores do preset ficam copiados na fase: editar o arquivo depois não muda um treino já feito, e continuar com o arquivo editado pede `--new-phase`. Os treinos que já existem abrem como uma fase só, sem preset. O notebook marca o início de cada fase nos gráficos de evolução e de espécies e lista as fases numa tabela. Módulos: `neat_core/trainer.py` (fases no estado e na checagem), `methods/neat_method.py` (opções), `neat_core/visualizer.py` e os dois notebooks, `docs/NEAT_GUIDE.md` (uma seção com cada valor dos presets e o porquê).
+
+Valores. `explore`: população 1.000; `node_add_prob` 0,5, `conn_add_prob` 0,5, `conn_delete_prob` 0,25, `node_delete_prob` 0,1; `activation_mutate_rate` 0,2; `aggregation_mutate_rate` 0,1; `weight_mutate_power` e `bias_mutate_power` 1,0; response mutando (taxa 0,5, força 0,5); limites de peso, bias e response em ±300; `compatibility_threshold` 3,0. `refine`: população 1.000 e `compatibility_threshold` 3,0 (iguais ao explore, para a troca não refazer as espécies); estrutura quase parada (`node_add_prob` 0,02, `conn_add_prob` 0,05, `node_delete_prob` 0,02, `conn_delete_prob` 0,05); funções fixas (`activation_mutate_rate` e `aggregation_mutate_rate` 0, response sem mutar); pesos e bias com força 0,1 e sem sorteio do zero (`replace_rate` 0); `max_stagnation` 50. O refinar combina com `--tune-steps 20`, que afina os pesos por gradiente. O `config/neat.cfg` volta aos valores dos protocolos (população 300), que os treinos em andamento releem ao continuar.
+
+Verificação em escala reduzida: explore por 3 gerações e refine por 3 com `--new-phase`, direto e pausado no meio de cada fase, dão o mesmo histórico e a mesma população bit a bit; um treino que já existe abre e continua sem mudança; o notebook roda num treino com duas fases. Serve N1 e N6; condicionado por D2.
 
 ---
 
