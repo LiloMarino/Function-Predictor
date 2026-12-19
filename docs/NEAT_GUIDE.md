@@ -475,7 +475,7 @@ Depois de afinar, o que fazer com os pesos novos? Os nomes vêm de duas ideias a
 | `lamarckian` (padrão) | Os pesos afinados **voltam ao genoma**. Os filhos herdam o que o pai aprendeu. Os pesos continuam dentro dos limites `weight_min_value`/`weight_max_value` e `bias_min_value`/`bias_max_value` do cfg. | O pai aprende uma habilidade e os filhos já nascem sabendo. |
 | `baldwinian` | O genoma **fica com os pesos de antes**. Só o fitness reflete a afinação: a rede é pontuada pelo que ela consegue ser depois de afinada. | Os filhos nascem sem saber, mas quem nasce com facilidade para aprender se sai melhor e tem mais filhos. |
 
-Na lamarckiana a busca de estrutura enxerga redes já afinadas e os pesos acumulam melhoria geração após geração. Na baldwiniana a evolução favorece estruturas fáceis de afinar, sem carregar os pesos. Qual funciona melhor neste problema é o que o experimento dos quatro braços do README mede.
+Na lamarckiana a busca de estrutura enxerga redes já afinadas e os pesos acumulam melhoria geração após geração. Na baldwiniana a evolução favorece estruturas fáceis de afinar, sem carregar os pesos. Qual funciona melhor neste problema é o que o experimento dos quatro braços do [TRAINING.md](TRAINING.md#experimento-afinação-por-gradiente-próximo-valor-4-braços) mede.
 
 Duas consequências para ler os resultados:
 
