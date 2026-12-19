@@ -14,7 +14,7 @@ from typing import Any
 import neat
 from neat.reporting import BaseReporter
 
-from function_predictor import CONFIG_PATH
+from function_predictor import CONFIG_PATH, PRESETS_DIR
 from function_predictor.neat_core.evaluator import evaluate_genome
 from function_predictor.neat_core.tuner import BALDWINIAN, LAMARCKIAN, TUNE_MODES, tune_fitness, tuned_genome
 from function_predictor.problem import DataSet, ProblemOptions
@@ -29,6 +29,17 @@ from function_predictor.run_state import (
 INPUTS_KEY = "num_inputs"
 
 
+def _parse_cfg(path: str | Path) -> configparser.ConfigParser:
+    parser = configparser.ConfigParser()
+    with open(path, encoding="utf-8") as f:
+        parser.read_file(f)
+    return parser
+
+
+def _known_keys(parser: configparser.ConfigParser) -> list[str]:
+    return sorted({option for name in parser.sections() for option in parser.options(name)})
+
+
 def load_config(
     config_path: str | Path = CONFIG_PATH,
     overrides: Mapping[str, str] | None = None,
@@ -37,14 +48,13 @@ def load_config(
     if not overrides:
         return _read_config(config_path)
 
-    parser = configparser.ConfigParser()
-    with open(config_path) as f:
-        parser.read_file(f)
+    parser = _parse_cfg(config_path)
     for key, value in overrides.items():
         sections = [name for name in parser.sections() if parser.has_option(name, key)]
         if not sections:
-            known = sorted({option for name in parser.sections() for option in parser.options(name)})
-            raise InvalidSettings(f"A chave '{key}' não existe no cfg. Chaves válidas: {', '.join(known)}.")
+            raise InvalidSettings(
+                f"A chave '{key}' não existe no cfg. Chaves válidas: {', '.join(_known_keys(parser))}."
+            )
         for name in sections:
             parser.set(name, key, value)
     with tempfile.TemporaryDirectory() as folder:
@@ -58,12 +68,15 @@ def load_config(
 
 
 def build_config(
-    settings: TrainingSettings,
+    phase: TrainingPhase,
     num_inputs: int,
     config_path: str | Path = CONFIG_PATH,
 ) -> neat.Config:
-    """O cfg do treino: o arquivo, as sobreposições de `--set` e as entradas do problema por cima."""
-    return load_config(config_path, {**dict(settings.overrides), INPUTS_KEY: str(num_inputs)})
+    """O cfg da fase: o arquivo base, o preset, as sobreposições de `--set` e as entradas do problema, nessa ordem."""
+    return load_config(
+        config_path,
+        {**dict(phase.preset_values), **dict(phase.settings.overrides), INPUTS_KEY: str(num_inputs)},
+    )
 
 
 def _read_config(config_path: str | Path) -> neat.Config:
@@ -76,9 +89,44 @@ def _read_config(config_path: str | Path) -> neat.Config:
     )
 
 
+def preset_names(presets_dir: Path = PRESETS_DIR) -> list[str]:
+    return sorted(path.stem for path in presets_dir.glob("*.cfg"))
+
+
+def read_preset(
+    name: str,
+    presets_dir: Path = PRESETS_DIR,
+    config_path: str | Path = CONFIG_PATH,
+) -> tuple[tuple[str, str], ...]:
+    """As chaves do preset como pares (chave, valor), ordenados por chave.
+
+    O preset só traz chaves que existem no cfg base; `num_inputs` é do problema.
+    """
+    path = presets_dir / f"{name}.cfg"
+    if not path.is_file():
+        raise InvalidSettings(f"O preset '{name}' não existe. Presets: {', '.join(preset_names(presets_dir))}.")
+    try:
+        preset = _parse_cfg(path)
+    except configparser.Error as error:
+        raise InvalidSettings(f"O preset '{name}' não é um cfg válido: {error}") from error
+    known = _known_keys(_parse_cfg(config_path))
+    values: dict[str, str] = {}
+    for section in preset.sections():
+        for key, value in preset.items(section):
+            if key == INPUTS_KEY:
+                raise InvalidSettings(f"O preset '{name}' traz '{INPUTS_KEY}', que vem do problema.")
+            if key not in known:
+                raise InvalidSettings(
+                    f"O preset '{name}' tem a chave '{key}', que não existe no cfg. "
+                    f"Chaves válidas: {', '.join(known)}."
+                )
+            values[key] = value
+    return tuple(sorted(values.items()))
+
+
 @dataclass(frozen=True, slots=True)
 class TrainingSettings:
-    """O que muda o resultado do treino além do cfg: vale para o treino inteiro, de ponta a ponta.
+    """O que muda o resultado do treino além do cfg, dentro de uma fase.
 
     `overrides` são as chaves do cfg sobrepostas por `--set`, ordenadas por chave.
     """
@@ -88,39 +136,87 @@ class TrainingSettings:
     overrides: tuple[tuple[str, str], ...] = ()
 
 
-def resolve_settings(
-    stored: TrainingSettings | None,
+@dataclass(frozen=True, slots=True)
+class TrainingPhase:
+    """Um trecho do treino com os mesmos valores, da geração `start_generation` até a próxima fase.
+
+    `preset_values` é a cópia das chaves do preset lidas quando a fase abriu: a
+    fase aplica essa cópia, e o arquivo do preset pode mudar depois sem afetá-la.
+    """
+
+    start_generation: int = 0
+    preset: str | None = None
+    preset_values: tuple[tuple[str, str], ...] = ()
+    settings: TrainingSettings = field(default_factory=TrainingSettings)
+
+
+def resolve_phase(
+    state: TrainingState | None,
+    preset: str | None = None,
     tune_steps: int | None = None,
     tune_mode: str | None = None,
     overrides: Mapping[str, str] | None = None,
     seed: int | None = None,
-) -> TrainingSettings:
-    """Junta o pedido (None = não pedido) com o gravado no treino.
+    new_phase: bool | None = None,
+) -> TrainingPhase:
+    """A fase em que o comando roda: junta o pedido (None = não pedido) com o gravado no treino.
 
-    Treino novo parte do padrão. Treino existente mantém o que gravou, e um valor
-    pedido diferente do gravado levanta InvalidSettings mostrando os dois.
+    Treino novo parte do padrão. Continuar herda da fase atual o que o comando
+    não pede, e um valor pedido diferente do gravado levanta InvalidSettings
+    mostrando os dois. Com `new_phase`, abre uma fase na geração atual que vale
+    só com o que o comando pede (a sobreposição `seed` continua).
     `seed` é a sobreposição `seed` do cfg.
     """
-    base = stored or TrainingSettings()
+    if new_phase and state is None:
+        raise InvalidSettings("--new-phase só vale ao continuar um treino.")
     if INPUTS_KEY in (overrides or {}):
         raise InvalidSettings(f"A chave '{INPUTS_KEY}' vem do problema e não aceita --set.")
+    last = state.phases[-1] if state else None
+    if state is not None and last is not None and new_phase:
+        seed_pair = tuple(pair for pair in last.settings.overrides if pair[0] == "seed")
+        inherited = TrainingPhase(state.generation, settings=TrainingSettings(overrides=seed_pair))
+    else:
+        inherited = last or TrainingPhase()
+
+    asked_overrides = dict(overrides or {})
     if seed is not None:
-        if overrides and "seed" in overrides and not _same_seed(overrides["seed"], seed):
-            raise InvalidSettings(f"--seed {seed} e --set seed={overrides['seed']} pedem sementes diferentes.")
-        overrides = {**(overrides or dict(base.overrides)), "seed": str(seed)}
-    asked = TrainingSettings(
-        tune_steps=base.tune_steps if tune_steps is None else tune_steps,
-        tune_mode=base.tune_mode if tune_mode is None else tune_mode,
-        overrides=base.overrides if not overrides else tuple(sorted(overrides.items())),
+        if "seed" in asked_overrides and not _same_seed(asked_overrides["seed"], seed):
+            raise InvalidSettings(
+                f"--seed {seed} e --set seed={asked_overrides['seed']} pedem sementes diferentes."
+            )
+        asked_overrides["seed"] = str(seed)
+    # Um `--set` pedido substitui os gravados, e a semente, que é do treino, continua.
+    kept = dict(inherited.settings.overrides)
+    kept_seed = {key: value for key, value in kept.items() if key == "seed"}
+    merged = {**(kept_seed if overrides else kept), **asked_overrides}
+    if new_phase and merged.get("seed") != kept.get("seed"):
+        raise InvalidSettings(
+            "A semente é do treino: --new-phase continua com a gravada, e --seed ou --set seed não a trocam."
+        )
+
+    if preset is None:
+        preset_name, preset_values = inherited.preset, inherited.preset_values
+    else:
+        preset_name, preset_values = preset, read_preset(preset)
+    asked = TrainingPhase(
+        inherited.start_generation,
+        preset_name,
+        preset_values,
+        TrainingSettings(
+            tune_steps=inherited.settings.tune_steps if tune_steps is None else tune_steps,
+            tune_mode=inherited.settings.tune_mode if tune_mode is None else tune_mode,
+            overrides=tuple(sorted(merged.items())),
+        ),
     )
-    if asked.tune_steps < 0:
+    if asked.settings.tune_steps < 0:
         raise InvalidSettings("--tune-steps precisa ser 0 ou mais.")
-    if asked.tune_mode not in TUNE_MODES:
+    if asked.settings.tune_mode not in TUNE_MODES:
         raise InvalidSettings(f"--tune-mode precisa ser um destes: {', '.join(TUNE_MODES)}.")
-    if asked.tune_steps == 0 and tune_mode is not None:
+    if asked.settings.tune_steps == 0 and tune_mode is not None:
         raise InvalidSettings("--tune-mode só vale com --tune-steps maior que 0.")
-    if stored is not None:
-        check_matches_stored(stored, asked)
+    if state is not None and last is not None and not new_phase:
+        check_matches_phase(last, asked, state.generation)
+        return last
     return asked
 
 
@@ -131,20 +227,29 @@ def _same_seed(text: str, seed: int) -> bool:
         return False
 
 
-def check_matches_stored(stored: TrainingSettings, asked: TrainingSettings) -> None:
+def check_matches_phase(stored: TrainingPhase, asked: TrainingPhase, generation: int) -> None:
+    rows = [
+        ("--preset", stored.preset, asked.preset),
+        ("--tune-steps", stored.settings.tune_steps, asked.settings.tune_steps),
+        ("--tune-mode", stored.settings.tune_mode, asked.settings.tune_mode),
+        ("--set", dict(stored.settings.overrides), dict(asked.settings.overrides)),
+    ]
+    if stored.preset == asked.preset:
+        rows.insert(
+            1,
+            (f"valores do preset '{asked.preset}'", dict(stored.preset_values), dict(asked.preset_values)),
+        )
     differences = [
         f"  {label}: gravado {recorded!r}, pedido {requested!r}"
-        for label, recorded, requested in (
-            ("--tune-steps", stored.tune_steps, asked.tune_steps),
-            ("--tune-mode", stored.tune_mode, asked.tune_mode),
-            ("--set", dict(stored.overrides), dict(asked.overrides)),
-        )
+        for label, recorded, requested in rows
         if recorded != requested
     ]
     if differences:
         raise InvalidSettings(
-            "Este treino foi gravado com outros valores; continuar com valores diferentes "
-            "misturaria dois treinos:\n" + "\n".join(differences)
+            "A fase atual deste treino foi gravada com outros valores; continuar com valores "
+            "diferentes misturaria dois treinos:\n"
+            + "\n".join(differences)
+            + f"\n--new-phase abre uma fase nova a partir da geração {generation}, só com o que o comando pede."
         )
 
 
@@ -153,7 +258,8 @@ class TrainingState:
     """Tudo o que um treino precisa para continuar exatamente de onde parou.
 
     `generation` é a próxima geração a avaliar: `population` e `species_set` já
-    são os filhos produzidos no fim da geração anterior.
+    são os filhos produzidos no fim da geração anterior. `phases` guarda os
+    valores de cada trecho do treino, e os em vigor são os da última fase.
     """
 
     config: neat.Config
@@ -165,10 +271,24 @@ class TrainingState:
     stats: neat.StatisticsReporter
     best_genome: neat.DefaultGenome | None
     # Os campos abaixo têm padrão: o estado salvo antes deles existirem assume
-    # um treino sem afinação, sem `--set`, sem opções do problema e com tempo zero.
-    settings: TrainingSettings = field(default_factory=TrainingSettings)
+    # uma fase só (sem preset, sem afinação, sem `--set`), sem opções do problema e com tempo zero.
+    phases: list[TrainingPhase] = field(default_factory=lambda: [TrainingPhase()])
     elapsed_seconds: float = 0.0
     problem_options: ProblemOptions = ()
+
+    @property
+    def settings(self) -> TrainingSettings:
+        return self.phases[-1].settings
+
+    def __setstate__(self, state: tuple[None, dict[str, Any]]) -> None:
+        # O estado salvo antes das fases guardava `settings`: ele vira a fase única,
+        # aberta na geração 0, sem preset.
+        _, values = state
+        legacy_settings = values.pop("settings", None)
+        for name, value in values.items():
+            setattr(self, name, value)
+        if legacy_settings is not None and "phases" not in values:
+            self.phases = [TrainingPhase(settings=legacy_settings)]
 
 
 def save_state(state: TrainingState, path: Path) -> None:
@@ -222,7 +342,7 @@ class _StateSaver(BaseReporter):
         stats: neat.StatisticsReporter,
         best_genome: neat.DefaultGenome | None,
         patience: int | None,
-        settings: TrainingSettings,
+        phases: list[TrainingPhase],
         problem_options: ProblemOptions,
         minutes: float | None,
         elapsed_before: float,
@@ -231,7 +351,7 @@ class _StateSaver(BaseReporter):
         self.stats = stats
         self.best_genome = best_genome
         self.patience = patience
-        self.settings = settings
+        self.phases = phases
         self.problem_options = problem_options
         self.minutes = minutes
         self.elapsed_before = elapsed_before
@@ -262,7 +382,7 @@ class _StateSaver(BaseReporter):
                     random_state=random.getstate(),
                     stats=self.stats,
                     best_genome=self.best_genome,
-                    settings=self.settings,
+                    phases=self.phases,
                     elapsed_seconds=elapsed,
                     problem_options=self.problem_options,
                 ),
@@ -281,6 +401,9 @@ class _StateSaver(BaseReporter):
 
 def _restore_population(state: TrainingState, config: neat.Config) -> neat.Population:
     population = neat.Population(config, (state.population, state.species_set, state.generation))
+    # O species_set vem do pickle com a config de espécies de quem o salvou; a
+    # especiação lê a da fase em curso (compatibility_threshold).
+    population.species.species_set_config = config.species_set_config
     # Os contadores de inovação e de neurônios continuam da sessão anterior: a
     # config lida do cfg nasce zerada, e um número repetido colide com os genes
     # que a população já tem.
@@ -307,7 +430,7 @@ def run_training(
     n_generations: int | None = None,
     patience: int | None = None,
     minutes: float | None = None,
-    settings: TrainingSettings | None = None,
+    phase: TrainingPhase | None = None,
     problem_options: ProblemOptions = (),
 ) -> TrainingState | None:
     """Treina em `train_set` a partir do estado em `state_path`, ou do zero se ele não existir.
@@ -316,24 +439,33 @@ def run_training(
     Com `patience`, para antes quando o melhor genoma passa `patience` gerações
     sem melhorar, e com `minutes`, quando o treino soma esse tempo de relógio;
     as duas contas incluem as sessões anteriores.
-    `settings` são os valores do treino (afinação e sobreposições do cfg): None
-    usa os gravados no estado, ou o padrão num treino novo. `problem_options` são
-    as opções do problema que gerou `train_set`: o estado as grava, e vazio mantém
-    as gravadas.
-    O Ctrl+C encerra o treino mantendo a última geração completa. O cfg vale
-    sempre na versão atual do arquivo, inclusive ao continuar um treino.
+    `phase` é a fase em que o treino roda (preset, afinação e sobreposições do
+    cfg): None usa a última gravada no estado, ou o padrão num treino novo. Uma
+    fase diferente da última, aberta na geração atual, entra na lista de fases.
+    `problem_options` são as opções do problema que gerou `train_set`: o estado
+    as grava, e vazio mantém as gravadas.
+    O Ctrl+C encerra o treino mantendo a última geração completa. O cfg base vale
+    sempre na versão atual do arquivo, inclusive ao continuar um treino; o preset
+    vale na cópia gravada na fase.
     Retorna o estado salvo, ou None se nenhuma geração terminou.
     """
     state_path = Path(state_path)
     state = load_state(state_path) if state_path.exists() else None
     if state is None:
-        settings = settings or TrainingSettings()
-    elif settings is None:
-        settings = state.settings
+        phase = phase or TrainingPhase()
+        phases = [phase]
+    elif phase is None or phase == state.phases[-1]:
+        phase = state.phases[-1]
+        phases = state.phases
+    elif phase.start_generation == state.generation:
+        phases = [*state.phases, phase]
     else:
-        check_matches_stored(state.settings, settings)
+        raise InvalidSettings(
+            f"A fase pedida abre na geração {phase.start_generation}, mas o treino está na {state.generation}."
+        )
+    settings = phase.settings
     problem_options = resolve_problem_options(state.problem_options if state else None, problem_options)
-    config = build_config(settings, train_set.inputs.shape[1], config_path)
+    config = build_config(phase, train_set.inputs.shape[1], config_path)
 
     if state is not None:
         population = _restore_population(state, config)
@@ -361,7 +493,7 @@ def run_training(
     population.add_reporter(stats)
     population.add_reporter(
         _StateSaver(
-            state_path, stats, best_genome, patience, settings, problem_options, minutes, elapsed_before
+            state_path, stats, best_genome, patience, phases, problem_options, minutes, elapsed_before
         )
     )
 

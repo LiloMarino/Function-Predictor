@@ -15,13 +15,34 @@ import neat
 
 from function_predictor.model import model_mse
 from function_predictor.neat_core.evaluator import NetworkModel
-from function_predictor.neat_core.trainer import TrainingState
+from function_predictor.neat_core.trainer import TrainingPhase, TrainingState
 from function_predictor.problem import DataSet
 
 
 # ---------------------------------------------------------------------------
 # Gráficos de treino
 # ---------------------------------------------------------------------------
+
+
+def mark_phases(ax: Axes, phases: Sequence[TrainingPhase]) -> None:
+    """Rotula o início de cada fase com o nome do preset; as fases seguintes ganham uma linha vertical.
+
+    Um treino de fase única fica sem marcação.
+    """
+    if len(phases) < 2:
+        return
+    for phase in phases:
+        if phase.start_generation > 0:
+            ax.axvline(phase.start_generation, color="black", linestyle=":", linewidth=1)
+        ax.annotate(
+            phase.preset or "sem preset",
+            xy=(phase.start_generation, 1),
+            xycoords=("data", "axes fraction"),
+            xytext=(3, -3),
+            textcoords="offset points",
+            va="top",
+            fontsize=8,
+        )
 
 
 def plot_mse_history(
@@ -32,12 +53,14 @@ def plot_mse_history(
     ax: Axes | None = None,
     max_points: int = 200,
     scored_genome: Callable[[neat.DefaultGenome], neat.DefaultGenome] = lambda genome: genome,
+    phases: Sequence[TrainingPhase] = (),
 ) -> Axes:
     """MSE do melhor genoma de cada geração em cada conjunto, com as réguas como linhas de referência.
 
     Eixo em escala log: cada marca é 10× menor que a anterior. Com muitas
     gerações, avalia só `max_points` delas, espaçadas por igual. `scored_genome`
-    dá a rede que recebeu o fitness a partir do genoma salvo.
+    dá a rede que recebeu o fitness a partir do genoma salvo; `phases` marca o
+    início de cada fase do treino.
     """
     if ax is None:
         _, ax = plt.subplots(figsize=(10, 4))
@@ -59,12 +82,14 @@ def plot_mse_history(
     ax.set_title("Erro do melhor genoma de cada geração")
     ax.legend(fontsize=8)
     ax.grid(True, alpha=0.3, which="both")
+    mark_phases(ax, phases)
     return ax
 
 
 def plot_species(
     stats: neat.StatisticsReporter,
     ax: Axes | None = None,
+    phases: Sequence[TrainingPhase] = (),
 ) -> Axes:
     """Tamanho de cada espécie por geração (área empilhada: a altura total é a população)."""
     if ax is None:
@@ -92,12 +117,14 @@ def plot_species(
     ax.set_ylabel("Indivíduos por espécie")
     ax.set_title("Espécies ao longo do treino")
     ax.grid(True, alpha=0.3, axis="y")
+    mark_phases(ax, phases)
     return ax
 
 
 def plot_complexity(
     stats: neat.StatisticsReporter,
     ax: Axes | None = None,
+    phases: Sequence[TrainingPhase] = (),
 ) -> Axes:
     """Neurônios ocultos e conexões ativas do melhor genoma de cada geração."""
     if ax is None:
@@ -117,14 +144,15 @@ def plot_complexity(
     ax.set_title("Tamanho do melhor genoma")
     ax.legend()
     ax.grid(True, alpha=0.3)
+    mark_phases(ax, phases)
     return ax
 
 
-def plot_species_and_complexity(stats: neat.StatisticsReporter) -> Figure:
-    """As espécies e o tamanho do melhor genoma, lado a lado."""
+def plot_species_and_complexity(stats: neat.StatisticsReporter, phases: Sequence[TrainingPhase] = ()) -> Figure:
+    """As espécies e o tamanho do melhor genoma, lado a lado, com o início de cada fase."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 4))
-    plot_species(stats, ax=ax1)
-    plot_complexity(stats, ax=ax2)
+    plot_species(stats, ax=ax1, phases=phases)
+    plot_complexity(stats, ax=ax2, phases=phases)
     fig.tight_layout()
     return fig
 
@@ -136,13 +164,22 @@ def species_counts_summary(stats: neat.StatisticsReporter) -> str:
 
 
 def print_run_summary(state: TrainingState, winner: neat.DefaultGenome) -> None:
-    """Gerações, afinação, chaves do cfg sobrepostas e o fitness do vencedor no treino."""
-    settings = state.settings
+    """Gerações, a tabela de fases (preset, `--set`, afinação) e o fitness do vencedor no treino."""
     print(f"{state.generation} gerações")
-    if settings.tune_steps > 0:
-        print(f"afinação por gradiente: {settings.tune_steps} passos por genoma, modo {settings.tune_mode}")
-    if settings.overrides:
-        print("chaves do cfg sobrepostas: " + ", ".join(f"{key}={value}" for key, value in settings.overrides))
+    rows = [("desde a geração", "preset", "--set", "afinação por gradiente")]
+    for phase in state.phases:
+        settings = phase.settings
+        rows.append(
+            (
+                str(phase.start_generation),
+                phase.preset or "sem preset",
+                ", ".join(f"{key}={value}" for key, value in settings.overrides) or "-",
+                f"{settings.tune_steps} passos, {settings.tune_mode}" if settings.tune_steps > 0 else "-",
+            )
+        )
+    widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]))]
+    for row in rows:
+        print("  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip())
     # O neat-python inicia `fitness = None` sem anotação, e o pyright infere o tipo None.
     fitness: float = winner.fitness  # pyright: ignore[reportAssignmentType]
     print(f"vencedor: fitness {fitness:.4f} no treino (MSE {1 / fitness - 1:.4f})")

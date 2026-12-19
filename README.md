@@ -67,7 +67,9 @@ O estado inteiro é salvo a cada passo em `runs/<problema>/<run>/state.pkl` (o p
 | `--patience N` | NEAT: para depois de N gerações sem o melhor genoma melhorar, contando as sessões anteriores. |
 | `--tune-steps N` | NEAT: antes do fitness, dá N passos de Adam nos pesos e bias de cada genoma. `0` (o padrão) é o NEAT puro. |
 | `--tune-mode lamarckian\|baldwinian` | NEAT: o que fazer com os pesos afinados (padrão `lamarckian`); só vale com `--tune-steps` maior que 0. |
-| `--set chave=valor` | NEAT: sobrepõe uma chave do `config/neat.cfg` sem mexer no arquivo, pelo nome da chave. Repetível. |
+| `--set chave=valor` | NEAT: sobrepõe uma chave do `config/neat.cfg` e do preset, sem mexer nos arquivos, pelo nome da chave. Repetível. |
+| `--preset explore\|refine` | NEAT: usa a configuração pronta de `config/presets/<nome>.cfg` (só as chaves que diferem do cfg base) por cima do `config/neat.cfg`. |
+| `--new-phase` | NEAT: ao continuar um treino, abre uma fase nova na geração atual, só com o `--preset`, o `--set` e a afinação pedidos. Sem ela, continuar com valores diferentes dos gravados na fase para com erro. Receita "explorar e depois refinar" na [seção 8.5](docs/NEAT_GUIDE.md#85-presets-e-fases-configurações-prontas-e-a-troca-no-meio-do-treino). |
 | `--hidden 50,50,50` | MLP: tamanhos das camadas ocultas. |
 | `--prune` / `--no-prune` | MLP: com poda (o padrão) ou só a rede cheia. |
 | `--iterations N` | PySR: roda mais N iterações nesta sessão e para (padrão 100, o padrão do PySR). |

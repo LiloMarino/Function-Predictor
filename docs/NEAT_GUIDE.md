@@ -449,7 +449,8 @@ Cada receita muda uma coisa de cada vez. Rode com a mesma `seed` para comparar c
 | Sem multiplicação | `aggregation_options = sum` | Mostra quanto do ganho nas senoides vem do `product`. |
 | Afinar os pesos por gradiente | `--tune-steps 20`, com `--tune-mode lamarckian` ou `baldwinian` | O erro cai bem mais rápido por geração, e cada geração custa mais tempo (seção 8). |
 | Outra semente, ou outra taxa, sem editar o cfg | `--seed 1`, `--set conn_add_prob=0.8` | O treino grava as sobreposições e as mantém ao continuar (seção 8.4). |
-| Continuar um treino | rodar o mesmo comando de novo (`uv run train --problem next-value --method neat --run <nome>`) | O treino segue da última geração completa, com os valores do cfg atual. O estado é salvo a cada geração em `runs/next_value/<nome>/state.pkl`. |
+| Uma configuração pronta | `--preset explore` ou `--preset refine` | O treino grava o preset numa fase e pode trocar de preset no meio, com `--new-phase` (seção 8.5). |
+| Continuar um treino | rodar o mesmo comando de novo (`uv run train --problem next-value --method neat --run <nome>`) | O treino segue da última geração completa, com o cfg base atual e o preset, o `--set` e a afinação gravados na fase em curso. O estado é salvo a cada geração em `runs/next_value/<nome>/state.pkl`. |
 
 ---
 
@@ -489,10 +490,53 @@ Cada geração de 300 genomas leva cerca de 0,3 s no NEAT puro e cerca de 5 s co
 
 `--set chave=valor` sobrepõe uma chave do `config/neat.cfg` só para aquele treino, pelo nome da chave, sem a seção. Pode repetir: `--set conn_add_prob=0.8 --set seed=1`. Uma chave que não existe no cfg dá erro com a lista das válidas.
 
-As sobreposições ficam gravadas no treino e valem em toda retomada, então o treino continua com o mesmo cfg efetivo mesmo que o arquivo mude. Continuar com `--set`, `--tune-steps` ou `--tune-mode` diferentes dos gravados para com erro e mostra os dois valores, para não misturar dois treinos num só. Continuar sem passar as flags usa os gravados.
+As sobreposições ficam gravadas na fase em curso do treino (seção 8.5) e valem em toda retomada. Continuar com `--set`, `--tune-steps`, `--tune-mode` ou `--preset` diferentes dos gravados para com erro e mostra os dois valores, para não misturar dois treinos num só; `--new-phase` é o jeito deliberado de trocar. Continuar sem passar as flags usa os gravados. O `--set` vence o preset: ele é o último ajuste, por cima de tudo, menos do número de entradas, que vem do problema.
 
 Serve, por exemplo, para rodar várias sementes (`--set seed=1`, `--set seed=2`) e para a "divisão de trabalho": NEAT mexendo mais na estrutura e menos nos pesos (`--set conn_add_prob=0.8 --set node_add_prob=0.5 --set weight_mutate_rate=0.2`), enquanto a afinação cuida dos pesos.
 
-### 8.5 `--minutes`: comparar pelo relógio
+### 8.5 Presets e fases: configurações prontas e a troca no meio do treino
+
+Um **preset** é uma configuração pronta do NEAT, guardada num arquivo em `config/presets/<nome>.cfg`. Ele traz só as chaves que mudam em relação ao `config/neat.cfg` (a base), então o arquivo é curto e mostra de relance o que aquele jeito de treinar muda. `--preset NOME` escolhe um (`explore` ou `refine`). Quem vence, do mais fraco ao mais forte: o `config/neat.cfg`, o preset, o `--set`, e por fim o número de entradas, que vem do problema. Um preset com uma chave que não existe no cfg, ou com `num_inputs`, dá erro com o nome do preset.
+
+**`explore` (explorar).** Muita mutação de estrutura e população grande: as redes mudam bastante de uma geração para a outra, e o treino testa muitas formas diferentes. Serve para achar o jeito geral da solução.
+
+**`refine` (refinar).** A estrutura quase não muda e os pesos andam em passos pequenos. Serve para lapidar uma rede que já tem a forma certa. Combina com `--tune-steps 20` (seção 8.1), que afina os pesos por gradiente.
+
+| Chave | Base | `explore` | `refine` | Por que |
+|---|---|---|---|---|
+| `pop_size` | 300 | 1000 | 1000 | Mais redes por geração, mais variedade. O `refine` mantém o valor para a troca não mexer na população. |
+| `compatibility_threshold` | 2,4 | 3,0 | 3,0 | Quão parecidas duas redes precisam ser para contarem como da mesma espécie. Mais alto, menos espécies e maiores. Igual nos dois, para a troca não refazer as espécies. |
+| `node_add_prob` | 0,2 | 0,5 | 0,02 | Chance de nascer um neurônio novo. Alta para explorar formas, quase zero para não bagunçar o que já funciona. |
+| `conn_add_prob` | 0,5 (igual) | 0,5 (igual) | 0,05 | Chance de nascer uma conexão nova. |
+| `node_delete_prob` | 0,1 (igual) | 0,1 (igual) | 0,02 | Chance de um neurônio sumir. |
+| `conn_delete_prob` | 0,2 | 0,25 | 0,05 | Chance de uma conexão sumir. Um pouco mais alta no `explore`, para a rede também enxugar. |
+| `activation_mutate_rate` | 0,1 | 0,2 | 0,0 | Chance de um neurônio trocar de função (tanh, sin...). No `refine` as funções ficam fixas. |
+| `aggregation_mutate_rate` | 0,05 | 0,1 | 0,0 | Chance de um neurônio trocar entre somar e multiplicar as entradas. |
+| `weight_mutate_power` e `bias_mutate_power` | 0,5 | 1,0 | 0,1 | O tamanho do empurrão quando um peso ou bias muda. Grande para saltar, pequeno para ajuste fino. |
+| `weight_replace_rate` e `bias_replace_rate` | 0,1 (igual) | 0,1 (igual) | 0,0 | Chance de o peso ser sorteado do zero em vez de ajustado. No `refine` isso só desfaria o ajuste fino. |
+| `response_mutate_rate` e `response_mutate_power` | 0,0 | 0,5 e 0,5 | 0,0 | O `explore` deixa o ganho do neurônio (o `response`) mudar; o `refine` o congela. |
+| `max_stagnation` | 30 | 30 (igual) | 50 | Gerações sem melhora até uma espécie ser eliminada. No `refine` os ganhos são pequenos e lentos, então a espécie recebe mais paciência. |
+| limites de `weight`, `bias` e `response` | ±30 | ±300 | ±300 | Até onde um número pode crescer. Iguais nos dois, para o `refine` não cortar valores que cresceram no `explore`. |
+
+Onde está escrito "(igual)", o preset não tem a chave: vale a base.
+
+**Fases.** O treino guarda o histórico de como foi configurado em **fases**. Cada fase registra a geração em que começou, o preset, uma cópia dos valores do preset naquele momento, o `--set`, o `--tune-steps` e o `--tune-mode`. Três consequências:
+
+- **Continuar igual continua a fase.** Rodar o mesmo comando de novo, ou sem passar nenhuma dessas opções, segue na fase em curso. Opção não passada vale o que a fase já tem.
+- **A fase usa a cópia, não o arquivo.** Editar `config/presets/refine.cfg` depois não muda um treino em andamento. Continuar pedindo o preset com o arquivo editado conta como valor diferente e para com erro, mostrando os dois.
+- **Trocar de valores é sempre deliberado.** Continuar pedindo valores diferentes dos da fase para com erro. `--new-phase` abre uma fase nova a partir da geração atual. A fase nova vale só com o que o comando pede: o que não for pedido volta ao padrão (sem preset, sem `--set`, `--tune-steps 0`), e só a semente (`seed`) continua. `--new-phase` num treino que ainda não existe dá erro.
+
+Receita **explorar e depois refinar**:
+
+```bash
+uv run train --problem next-value --method neat --run divisao --preset explore --generations 300
+uv run train --problem next-value --method neat --run divisao --preset refine --tune-steps 20 --new-phase --generations 600
+```
+
+`--generations` conta as gerações **de cada comando**, não o total do treino nem o da fase: o primeiro comando roda 300 gerações (da 0 à 299), e o segundo abre a fase `refine` na geração 300 e roda mais 600 (da 300 à 899). Os treinos antigos, gravados antes das fases, abrem como uma fase só, sem preset.
+
+No notebook, os gráficos de evolução e de espécies marcam o início de cada fase com uma linha vertical e o nome do preset, e o resumo do treino lista as fases numa tabela.
+
+### 8.6 `--minutes`: comparar pelo relógio
 
 Com afinação, uma geração custa muito mais que no NEAT puro, então comparar "400 gerações contra 400 gerações" favorece quem gasta mais tempo. `--minutes M` para o treino depois de M minutos de relógio, somando as sessões do mesmo treino (pausar e continuar não zera a conta). Assim o NEAT puro pode rodar o mesmo tempo que o braço com afinação gastou, e a comparação fica justa: o que cada método consegue com o mesmo tempo de máquina. O treino para ao fim da geração que passou do limite, com o estado salvo.

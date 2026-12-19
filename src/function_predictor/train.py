@@ -3,6 +3,8 @@
     uv run train --problem next-value --method neat --run main
     uv run train --problem next-value --method neat --generations 100   # mais 100 gerações e para
     uv run train --problem next-value --method neat --tune-steps 20     # afina os pesos com 20 passos de Adam
+    uv run train --problem next-value --method neat --preset explore    # config/presets/explore.cfg por cima do cfg base
+    uv run train --problem next-value --method neat --preset refine --tune-steps 20 --new-phase   # fase nova a partir da geração atual
     uv run train --problem next-value --method neat --seed 1 --minutes 30
     uv run train --problem next-value --method mlp --run rede_podada
     uv run train --problem next-value --method mlp --hidden 30,30 --no-prune
@@ -10,6 +12,8 @@
 
 Um treino que já tem estado salvo continua de onde parou, com as opções com que
 foi gravado; continuar com opções diferentes, ou com outro método, para com erro.
+No NEAT, --new-phase troca as opções a partir da geração atual: o treino guarda uma
+fase para cada trecho (preset, --set, --tune-steps, --tune-mode).
 """
 
 from __future__ import annotations

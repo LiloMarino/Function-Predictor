@@ -15,7 +15,8 @@ from function_predictor.neat_core.trainer import (
     TrainingState,
     build_config,
     load_state,
-    resolve_settings,
+    preset_names,
+    resolve_phase,
     run_training,
     scored_genome,
 )
@@ -33,7 +34,7 @@ def parse_override(text: str) -> tuple[str, str]:
 
 class NeatMethod:
     name = "neat"
-    option_names = ("generations", "patience", "tune_steps", "tune_mode", "set")
+    option_names = ("generations", "patience", "tune_steps", "tune_mode", "set", "preset", "new_phase")
 
     def owns(self, state: Any) -> bool:
         return isinstance(state, TrainingState)
@@ -65,6 +66,17 @@ class NeatMethod:
             metavar="CHAVE=VALOR",
             help="sobrepõe uma chave do config/neat.cfg, ex.: --set conn_add_prob=0.8 (repetível)",
         )
+        group.add_argument(
+            "--preset",
+            choices=preset_names(),
+            help="configuração pronta de config/presets/, por cima do config/neat.cfg e por baixo do --set",
+        )
+        group.add_argument(
+            "--new-phase",
+            action="store_true",
+            default=None,
+            help="ao continuar, abre uma fase nova na geração atual, só com o preset, o --set e a afinação pedidos",
+        )
 
     def train(
         self,
@@ -77,19 +89,23 @@ class NeatMethod:
         args: argparse.Namespace,
     ) -> None:
         state = load_state(state_path) if state_path.exists() else None
-        settings = resolve_settings(
-            state.settings if state else None,
+        phase = resolve_phase(
+            state,
+            preset=args.preset,
             tune_steps=args.tune_steps,
             tune_mode=args.tune_mode,
             overrides=dict(args.set or []),
             seed=seed,
+            new_phase=args.new_phase,
         )
         problem_options = resolve_problem_options(state.problem_options if state else None, problem_options)
         train_set = problem.train_set(problem_options)
-        build_config(settings, train_set.inputs.shape[1])
+        build_config(phase, train_set.inputs.shape[1])
         shown_path = os.path.relpath(state_path)
         if state:
             print(f"Continuando '{run}' da geração {state.generation} ({shown_path})")
+            kind = "nova" if args.new_phase else "em curso"
+            print(f"Fase {kind}, desde a geração {phase.start_generation}: preset {phase.preset or 'nenhum'}")
         else:
             print(f"Treino novo '{run}', salvo a cada geração em {shown_path}")
         print("Ctrl+C pausa; rodar o mesmo comando de novo continua.\n")
@@ -99,7 +115,7 @@ class NeatMethod:
             n_generations=args.generations,
             patience=args.patience,
             minutes=minutes,
-            settings=settings,
+            phase=phase,
             problem_options=problem_options,
         )
         if state is None or state.best_genome is None or state.best_genome.fitness is None:
