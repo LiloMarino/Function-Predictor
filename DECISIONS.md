@@ -2,15 +2,15 @@
 
 Companion do [ROADMAP.md](ROADMAP.md). Aqui mora o porquê: as necessidades (`N#`) e as decisões que valem para o projeto inteiro (`D#`). O que construir, em que ordem e em que estado mora no ROADMAP, nos itens (`F#`) e marcos (`M#`). Os dois documentos concordam sempre sobre IDs e status de `D#`; o ROADMAP é gerado por script.
 
-**Última mudança:** D1 ganhou nota: o repositório do TensorNEAT saiu do GitHub, e o neat-python segue como motor dos experimentos enquanto ele não volta.
+**Última mudança:** TensorNEAT abandonado: D2 escolhe o neat-python como motor e substitui a D1. Nasce a N6, rodar um treino sem decorar comandos.
 
 ## Contexto
 
-Redes evoluídas com NEAT (neat-python) que veem uma janela de valores de uma sequência gerada por uma função matemática e preveem o próximo valor, sem ver a fórmula. O que já existe:
+Modelos que veem dados gerados por uma função matemática e tentam reproduzi-la sem ver a fórmula. O projeto é uma grade problema × método: `uv run train --problem <problema> --method <método> --run <nome>`, com o estado salvo a cada passo e retomada idêntica ao treino direto. O que já existe:
 
-- o problema "próximo valor" (`src/function_predictor/problems/next_value/`), treinado no terminal com `uv run train --problem next-value --method neat` (ou `--method mlp`), com o estado salvo a cada passo e retomada idêntica ao treino direto;
-- o notebook `notebooks/next_value.ipynb`, que só carrega um treino salvo e analisa o vencedor;
-- três linhas de base fixas (último valor, reta dos 2 últimos, diferenças finitas de grau 4) que servem de régua para toda rede;
+- dois problemas: "próximo valor" (`problems/next_value/`, uma janela de 10 valores de qualquer família prevê o 11º) e "aproximar f(x)" (`problems/fx/`, uma função por treino, x entra e f(x) sai);
+- três métodos: NEAT (evolui forma e pesos da rede, com ou sem afinação dos pesos por Adam), MLP com poda (rede cheia treinada por gradiente e depois podada) e PySR (busca simbólica, devolve a fórmula);
+- um notebook por problema (`notebooks/next_value.ipynb`, `notebooks/fx.ipynb`), que carrega um treino salvo de qualquer método e o compara com as réguas fixas do problema;
 - a aula `docs/NEAT_GUIDE.md`, com cada chave do `neat.cfg` explicada.
 
 O primeiro treino longo (400 gerações, população 300) ganhou das diferenças finitas no geral (MSE 0,0114 contra 0,0205 no teste) graças às senoides, mas parou de melhorar na geração 153. Um ajuste por mínimos quadrados mostrou que uma soma ponderada dos 10 valores chega a MSE 0,0000026: o teto não é do modelo, é da busca, que não acha pesos grandes e precisos por mutação aleatória.
@@ -32,12 +32,15 @@ Uma busca que devolva uma expressão como `3x² + 1`. Resolve os dois problemas 
 **N5. Acompanhar e entender cada treino**
 Ver o treino ao vivo, pausar e continuar, ver o DNA vencedor e ler cada métrica sabendo o que é bom e o que é ruim.
 
+**N6. Rodar um treino sem decorar comandos**
+Escolher problema, método, função e duração sem ler o README inteiro nem montar uma combinação de opções que para com erro, e alternar entre configurações de NEAT prontas (explorar muito, refinar) sem editar o cfg à mão.
+
 ## Decisões
 
-### D1 — Motor de NEAT para populações grandes
+### D2 — Motor de NEAT: neat-python
 **Status:** ✅ Decidida
 
-**Decisão:** TensorNEAT (JAX na GPU, dentro do WSL2), com teto de 400 espécies na população de 10.000. O teto de nós, que conta as 10 entradas, é parâmetro de cada experimento.
-**Por quê:** no benchmark F3 ele roda de 1,2 a 1,6 vez mais rápido que o neat-python com especiação parecida e população 10.000, e a rede em JAX é diferenciável, o que o ajuste de pesos por gradiente (F5) precisa. Em população 1.000 e 3.000 o benchmark mediu só o teto de 100 espécies, em que o neat-python é mais rápido com 50 nós.
-**Consequências:** treino, salvamento e notebook passam para o formato de genoma do TensorNEAT. Os tetos são fixos durante o treino: com as vagas de espécie cheias, os genomas sem espécie vão todos para a última, então o número de espécies é acompanhado e o teto fica acima dele.
-**Nota (2026-12-05):** o repositório do TensorNEAT no GitHub responde 404 desde 2026-12-03 e o pacote não está no PyPI, então ele não instala de forma reprodutível. Enquanto isso, o neat-python segue como motor dos experimentos, o F14 fica sem prioridade e o ajuste de pesos por gradiente (F5) roda sobre o neat-python, na CPU. A decisão volta à mesa quando o repositório voltar ou com um novo benchmark na próxima máquina, porque no F3 o neat-python já era mais rápido em população de até 3.000 com 50 nós, e ele não tem teto de tamanho de rede.
+**Decisão:** neat-python na CPU, com o avaliador vetorizado (F1) e a afinação dos pesos por Adam em PyTorch (F5). Substitui a D1 (TensorNEAT).
+**Por quê:** o TensorNEAT não instala de forma reprodutível (repositório fora do GitHub desde 2026-12-03 e fora do PyPI). No i9-12900KF o neat-python faz a mesma conta (mesma semente, mesmas espécies) 2,0 vezes mais rápido que no PC do benchmark F3: população 1.000 com 100 gerações, de 44,3 s para 21,0 s; população 10.000, gerações 1 a 10, de 36,6 s para 18,4 s. Isso projeta uns 19,5 s por geração (mediana) na população 10.000, contra 29,4 s do TensorNEAT com teto de 400 espécies na mesma GTX 1660 SUPER. O neat-python também não tem teto de nós, conexões ou espécies, e a afinação por gradiente já roda nele.
+**Consequências:** em população grande o gargalo é a especiação, em Python puro (F2). A projeção da população 10.000 vem de 10 gerações: o benchmark completo (`benchmarks/neat_python_bench.py --pop 10000`) confirma. Reabre com uma placa de vídeo nova e um motor de NEAT em GPU que instale.
+
