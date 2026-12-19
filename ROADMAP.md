@@ -25,16 +25,16 @@
 | **N5** | — | Acompanhar e entender cada treino | — | — | — | — | — |
 | **N6** | — | Rodar um treino sem decorar comandos | — | [F16](#f16), [F17](#f17), [F18](#f18) | — | — | — |
 | [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 | — | Médio | Bom | ⏳ |
-| [**F18**](#f18) | Docs | README enxuto, com a referência de treino em docs | M4 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (3 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (4 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **D2** | — | Motor de NEAT: neat-python | — | [F2](#f2), [F16](#f16) | — | — | ✅ |
 | [**F16**](#f16) | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | M4 | — | — | — | ✅ |
 | [**F17**](#f17) | Feature | Treino guiado no terminal | M4 | — | — | — | ✅ |
+| [**F18**](#f18) | Docs | README enxuto, com a referência de treino em docs | M4 | — | — | — | ✅ |
 
 </details>
 
@@ -46,7 +46,6 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F18**](#f18) | Docs | README enxuto, com a referência de treino em docs | M4 · 3º | 0 | Baixo | Bom | ⏳ |
 | [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 · 2º | 0 | Médio | Bom | ⏳ |
 
 ---
@@ -59,13 +58,13 @@
 >
 > **Serve:** N6, N1
 >
-> **Progresso:** 2/3 concluídos
+> **Progresso:** 3/3 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F16**](#f16) | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | — | ✅ Concluído |
 | 2 | [**F17**](#f17) | Feature | Treino guiado no terminal | — | ✅ Concluído |
-| 3 | [**F18**](#f18) | Docs | README enxuto, com a referência de treino em docs | [F17](#f17) | ⏳ Pendente |
+| 3 | [**F18**](#f18) | Docs | README enxuto, com a referência de treino em docs | — | ✅ Concluído |
 
 ### M1 — Evolução em massa
 
@@ -88,7 +87,6 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F2** | Performance | Especiação do neat-python em população grande | N2 | D2 | M1 | — | Médio | Médio | Alto | Bom |
-| **F18** | Docs | README enxuto, com a referência de treino em docs | N6 | — | M4 | [F17](#f17) | Baixo | Baixo | Médio | Bom |
 
 <a id="f2"></a>
 **F2 — Especiação do neat-python em população grande.** Com o neat-python como motor (D2), a especiação é o gargalo das populações grandes: ela compara cada genoma com o representante de cada espécie em Python puro, e o custo cresce com população × espécies. No benchmark F3 (PC antigo, população 10.000, semente 1), a geração ia de 3,8 s (gerações 1 a 10, ~5 espécies) a 47 s (gerações 91 a 100, ~360 espécies), enquanto a avaliação vetorizada do F1 cresce só com a população (0,60 s com 3.000 genomas). Os presets de mais mutação (F16) tendem a formar mais espécies e pesam ainda mais aqui.
@@ -96,9 +94,6 @@
 Plano, pela skill `performance-tuning`: (1) o usuário roda `uv run train --problem next-value --method neat --run especiacao_10k --seed 1 --generations 100 --set pop_size=10000 --set no_fitness_termination=True`, que salva a população a cada geração; (2) a medição parte de uma cópia desse treino na geração 100 e cronometra 5 gerações a mais, código antigo num worktree lado a lado com o novo, 2 rodadas, o que cabe em 10 minutos; um cProfile de uma dessas gerações separa avaliação, distância entre genomas, especiação e reprodução; (3) atacar o que o perfil apontar entre os candidatos: cache das distâncias já calculadas, distância calculada sobre vetores numpy dos genes em vez de dicionários, e comparar primeiro com a espécie da geração anterior; (4) conferir a saída: mesmas espécies e mesmo melhor genoma bit a bit, direto e pausado no meio.
 
 **Aceite:** as 5 gerações a partir da geração 100 da população 10.000 em menos da metade do tempo do código atual, com a mesma população bit a bit.
-
-<a id="f18"></a>
-**F18 — README enxuto, com a referência de treino em docs.** Para quem chega ao repositório e para o usuário na hora de rodar. O README fica com o que o projeto é, a instalação, o `uv run train` guiado, uma tabela dos dois problemas e dos três métodos com uma linha cada, os notebooks e os links. A tabela de todas as opções do `train`, os comandos de cada experimento e os protocolos (afinação por gradiente, 8 funções × 3 braços, PySR, presets e fases) mudam para `docs/TRAINING.md`, uma seção por experimento, com o comando equivalente de cada caminho do passo a passo. A estrutura de pastas e o roteiro saem do README, porque o roteiro mora no ROADMAP. A aula `docs/NEAT_GUIDE.md` segue como está, com link a partir dos dois. Serve N6.
 
 ---
 
@@ -120,6 +115,7 @@ Plano, pela skill `performance-tuning`: (1) o usuário roda `uv run train --prob
 | --- | --- | --- | --- | --- | --- |
 | **F16** | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | N1, N6 | D2 | M4 |
 | **F17** | Feature | Treino guiado no terminal | N6 | — | M4 |
+| **F18** | Docs | README enxuto, com a referência de treino em docs | N6 | — | M4 |
 
 <a id="f16"></a>
 **F16 — Presets de NEAT em arquivo, com fases gravadas no treino.** O usuário passa a escolher uma configuração pronta de NEAT pelo nome (`--preset explore` ou `--preset refine`) e a trocar de preset no meio de um treino, por exemplo explorar nas primeiras 200 gerações e refinar depois, com cada trecho registrado no treino.
@@ -136,6 +132,9 @@ Verificação em escala reduzida: explore por 3 gerações e refine por 3 com `-
 Passos, cada um com "Voltar": (1) problema; (2) no f(x), a função, ou "todas as 8, uma depois da outra", com um treino por função chamado `<função>_<método>`; (3) método, cada um com uma linha do que faz; (4) treino novo, com nome sugerido, ou continuar um que existe em `runs/<problema>/` desse método, com a geração em que parou; (5) as opções do método: no NEAT o preset (F16), se abre uma fase nova ao continuar e se afina os pesos com Adam; na MLP, poda ou rede cheia; no PySR, as iterações e o modo paralelo; (6) a duração: gerações ou iterações, minutos, ou até o Ctrl+C; (7) a tela de resumo com o comando equivalente e "Rodar?". Ao terminar, "Próximos passos" mostra o notebook que abre esse treino e o comando para continuar. Esc e Ctrl+C num passo saem sem rodar nada.
 
 Mecanismo, no modelo do painel dos repositórios SupremeBackup e kara: questionary e rich como dependências, um módulo `interactive.py` com uma função por passo e um `prompts.py` com import tardio do questionary (quem passa opções não paga o import). O passo a passo monta a mesma lista de argumentos da linha de comando e chama o `main` do `train`, então as validações de hoje (opção de outro método, valores diferentes dos gravados) continuam num lugar só. As escolhas de cada passo vêm do código: problemas, métodos e funções dos registros que já existem, presets dos arquivos em `config/presets/`. A conferência fica num teste com um dublê do prompter, que percorre cada caminho e compara a lista de argumentos montada com o comando escrito à mão. Serve N6.
+
+<a id="f18"></a>
+**F18 — README enxuto, com a referência de treino em docs.** Para quem chega ao repositório e para o usuário na hora de rodar. O README fica com o que o projeto é, a instalação, o `uv run train` guiado, uma tabela dos dois problemas e dos três métodos com uma linha cada, os notebooks e os links. A tabela de todas as opções do `train`, os comandos de cada experimento e os protocolos (afinação por gradiente, 8 funções × 3 braços, PySR, presets e fases) mudam para `docs/TRAINING.md`, uma seção por experimento, com o comando equivalente de cada caminho do passo a passo. A estrutura de pastas e o roteiro saem do README, porque o roteiro mora no ROADMAP. A aula `docs/NEAT_GUIDE.md` segue como está, com link a partir dos dois. Serve N6.
 
 ---
 
