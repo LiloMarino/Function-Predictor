@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import os
 import pickle
+import time
 from dataclasses import MISSING, fields
 from pathlib import Path
 from typing import Any
 
 from function_predictor import RUNS_DIR
 from function_predictor.problem import Problem, ProblemOptions
+
+
+REPLACE_ATTEMPTS = 10
 
 
 class InvalidSettings(ValueError):
@@ -27,7 +31,17 @@ def save_state_file(state: object, path: Path) -> None:
     tmp_path = path.with_suffix(".tmp")
     with open(tmp_path, "wb") as f:
         pickle.dump(state, f, protocol=pickle.HIGHEST_PROTOCOL)
-    os.replace(tmp_path, path)
+    # No Windows, antivírus e indexador abrem por instantes o arquivo recém-gravado,
+    # e a troca recebe acesso negado enquanto ele está aberto; ela espera e tenta de
+    # novo por até ~5 s antes de desistir.
+    for attempt in range(REPLACE_ATTEMPTS):
+        try:
+            os.replace(tmp_path, path)
+            return
+        except PermissionError:
+            if attempt == REPLACE_ATTEMPTS - 1:
+                raise
+            time.sleep(0.1 * (attempt + 1))
 
 
 def load_state_file(path: str | Path) -> Any:
