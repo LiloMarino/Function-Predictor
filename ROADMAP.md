@@ -10,7 +10,7 @@
 >
 > **Arquivo morto:** [DECISIONS_ARCHIVE.md](DECISIONS_ARCHIVE.md) — itens encerrados saem dos dois documentos pra lá, inteiros. Consulta por ID.
 >
-> **Última mudança (2026-12-19):** TensorNEAT abandonado (D2 substitui D1, F14 descartado); F2 pendente; marco M4 com presets e fases (F16), treino guiado (F17) e README enxuto (F18); F11, F12, F15 e M3 arquivados.
+> **Última mudança (2026-12-21):** F19 concluído: a afinação do NEAT (--tune-steps) divide os genomas entre processos, cerca de 5,5 vezes mais rápida por geração com o mesmo resultado.
 
 ## Glossário
 
@@ -19,7 +19,7 @@
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **N1** | — | Saber se a evolução de topologia redescobre a regra de uma sequência ⭐ | — | [F16](#f16) | — | — | — |
-| **N2** | — | Rodar evolução de topologia com populações grandes em tempo razoável ⭐ | — | [F2](#f2) | — | — | — |
+| **N2** | — | Rodar evolução de topologia com populações grandes em tempo razoável ⭐ | — | [F2](#f2), [F19](#f19) | — | — | — |
 | **N3** | — | Saber se uma rede aproxima f(x) dentro e fora do intervalo de treino | — | — | — | — | — |
 | **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | — | — | — | — |
 | **N5** | — | Acompanhar e entender cada treino | — | — | — | — | — |
@@ -27,14 +27,15 @@
 | [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (4 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (5 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **D2** | — | Motor de NEAT: neat-python | — | [F2](#f2), [F16](#f16) | — | — | ✅ |
+| **D2** | — | Motor de NEAT: neat-python | — | [F2](#f2), [F16](#f16), [F19](#f19) | — | — | ✅ |
 | [**F16**](#f16) | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | M4 | — | — | — | ✅ |
 | [**F17**](#f17) | Feature | Treino guiado no terminal | M4 | — | — | — | ✅ |
 | [**F18**](#f18) | Docs | README enxuto, com a referência de treino em docs | M4 | — | — | — | ✅ |
+| [**F19**](#f19) | Performance | Afinação dos genomas em paralelo, um processo por núcleo | M1 | — | — | — | ✅ |
 
 </details>
 
@@ -46,7 +47,7 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 · 2º | 0 | Médio | Bom | ⏳ |
+| [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 · 3º | 0 | Médio | Bom | ⏳ |
 
 ---
 
@@ -72,13 +73,14 @@
 >
 > **Serve:** N2
 >
-> **Progresso:** 2/3 concluídos
+> **Progresso:** 3/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | **F1** | Performance | Avaliador vetorizado: todas as janelas de uma vez | — | 📦 Arquivado |
-| 2 | [**F2**](#f2) | Performance | Especiação do neat-python em população grande | — | ⏳ Pendente |
-| 3 | **F3** | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | — | 📦 Arquivado |
+| 2 | [**F19**](#f19) | Performance | Afinação dos genomas em paralelo, um processo por núcleo | — | ✅ Concluído |
+| 3 | [**F2**](#f2) | Performance | Especiação do neat-python em população grande | — | ⏳ Pendente |
+| 4 | **F3** | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | — | 📦 Arquivado |
 
 ---
 
@@ -116,6 +118,7 @@ Plano, pela skill `performance-tuning`: (1) o usuário roda `uv run train --prob
 | **F16** | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | N1, N6 | D2 | M4 |
 | **F17** | Feature | Treino guiado no terminal | N6 | — | M4 |
 | **F18** | Docs | README enxuto, com a referência de treino em docs | N6 | — | M4 |
+| **F19** | Performance | Afinação dos genomas em paralelo, um processo por núcleo | N2 | D2 | M1 |
 
 <a id="f16"></a>
 **F16 — Presets de NEAT em arquivo, com fases gravadas no treino.** O usuário passa a escolher uma configuração pronta de NEAT pelo nome (`--preset explore` ou `--preset refine`) e a trocar de preset no meio de um treino, por exemplo explorar nas primeiras 200 gerações e refinar depois, com cada trecho registrado no treino.
@@ -135,6 +138,11 @@ Mecanismo, no modelo do painel dos repositórios SupremeBackup e kara: questiona
 
 <a id="f18"></a>
 **F18 — README enxuto, com a referência de treino em docs.** Para quem chega ao repositório e para o usuário na hora de rodar. O README fica com o que o projeto é, a instalação, o `uv run train` guiado, uma tabela dos dois problemas e dos três métodos com uma linha cada, os notebooks e os links. A tabela de todas as opções do `train`, os comandos de cada experimento e os protocolos (afinação por gradiente, 8 funções × 3 braços, PySR, presets e fases) mudam para `docs/TRAINING.md`, uma seção por experimento, com o comando equivalente de cada caminho do passo a passo. A estrutura de pastas e o roteiro saem do README, porque o roteiro mora no ROADMAP. A aula `docs/NEAT_GUIDE.md` segue como está, com link a partir dos dois. Serve N6.
+
+<a id="f19"></a>
+**F19 — Afinação dos genomas em paralelo, um processo por núcleo.** Com `--tune-steps`, os genomas de cada geração se dividem entre processos; o NEAT puro segue avaliando no processo principal. `PopulationTuner` (`neat_core/tuner.py`) abre um pool `spawn` por sessão de treino e devolve o fitness de cada genoma; no modo lamarckiano, o processo principal grava os pesos afinados no genoma. O cfg, os dados e os passos chegam a cada processo uma vez, por uma fila: a partida do processo leva só a fila, porque o Windows abre os processos um depois do outro enquanto o que vai na partida passa do buffer do pipe (4 KB), e isso custava 24 s para subir 24 processos. A espera pelo lote é em fatias de 0,1 s, para o Ctrl+C chegar ao processo principal, e os processos ignoram o Ctrl+C e são encerrados pelo principal. `--workers N` (`methods/neat_method.py`) escolhe quantos processos, fica fora do estado gravado e tem padrão de metade das threads da máquina, um por núcleo físico: no i9-12900KF (8 núcleos de desempenho, 8 de eficiência, 24 threads), 300 genomas afinavam em 1,1 s com 8 processos, 1,3 s com 12, 1,6 s com 16 e 1,9 s com 24, e o mesmo com OpenMP e MKL presos a uma thread. `docs/TRAINING.md` e a seção 8 do `docs/NEAT_GUIDE.md` explicam a opção.
+
+Medição (next-value, população 300, `--tune-steps 20`, 3 gerações, 2 rodadas; código anterior num worktree pelo mesmo script): geração 2 de 4,51 e 4,44 s para 0,87 e 0,76 s; geração 3 de 4,95 e 4,90 s para 0,94 e 0,85 s, cerca de 5,5 vezes mais rápido; a geração 1 cai de 5,8 s para 5,1 s, porque inclui os ~4 s de subir os processos. A população final (301 genomas, 4.831 valores entre fitness, pesos e bias) saiu idêntica bit a bit nas execuções do código anterior, do novo com 1 processo, com 12 e com 24. Limitação: a subida dos processos (~4 a 8 s, cada um importando o PyTorch e o matplotlib) se paga uma vez por sessão. Serve N2; condicionado por D2.
 
 ---
 
