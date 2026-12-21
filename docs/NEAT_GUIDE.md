@@ -484,7 +484,7 @@ Duas consequências para ler os resultados:
 
 ### 8.3 Custo
 
-Cada geração de 300 genomas leva cerca de 0,3 s no NEAT puro e cerca de 5 s com 20 passos, porque cada passo calcula a rede inteira nas 6.000 janelas de treino e o gradiente dela. A afinação usa uma só thread do processador, para o resultado ser sempre o mesmo e para vários treinos rodarem em paralelo, um por núcleo.
+Cada geração de 300 genomas leva cerca de 0,3 s no NEAT puro e cerca de 5 s com 20 passos num processo só, porque cada passo calcula a rede inteira nas 6.000 janelas de treino e o gradiente dela. Por isso os genomas se dividem entre processos, um por núcleo físico (`--workers`, padrão metade das threads da máquina): num i9-12900KF, com 12 processos, a geração cai para menos de 1 s, mais uns 5 s na primeira geração de cada sessão, enquanto os processos sobem. Cada genoma continua afinado numa thread só, então o resultado é o mesmo com qualquer número de processos.
 
 ### 8.4 `--set`: trocar uma chave do cfg sem mexer no arquivo
 

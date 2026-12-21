@@ -16,7 +16,14 @@ from neat.reporting import BaseReporter
 
 from function_predictor import CONFIG_PATH, PRESETS_DIR
 from function_predictor.neat_core.evaluator import evaluate_genome
-from function_predictor.neat_core.tuner import BALDWINIAN, LAMARCKIAN, TUNE_MODES, tune_fitness, tuned_genome
+from function_predictor.neat_core.tuner import (
+    BALDWINIAN,
+    DEFAULT_WORKERS,
+    LAMARCKIAN,
+    TUNE_MODES,
+    PopulationTuner,
+    tuned_genome,
+)
 from function_predictor.problem import DataSet, ProblemOptions
 from function_predictor.run_state import (
     InvalidSettings,
@@ -438,6 +445,7 @@ def run_training(
     minutes: float | None = None,
     phase: TrainingPhase | None = None,
     problem_options: ProblemOptions = (),
+    workers: int = DEFAULT_WORKERS,
 ) -> tuple[TrainingState | None, bool]:
     """Treina em `train_set` a partir do estado em `state_path`, ou do zero se ele não existir.
 
@@ -449,7 +457,8 @@ def run_training(
     cfg): None usa a última gravada no estado, ou o padrão num treino novo. Uma
     fase diferente da última, aberta na geração atual, entra na lista de fases.
     `problem_options` são as opções do problema que gerou `train_set`: o estado
-    as grava, e vazio mantém as gravadas.
+    as grava, e vazio mantém as gravadas. `workers` é quantos processos afinam
+    os genomas; o resultado é o mesmo com qualquer número.
     O Ctrl+C encerra o treino mantendo a última geração completa. O cfg base vale
     sempre na versão atual do arquivo, inclusive ao continuar um treino; o preset
     vale na cópia gravada na fase.
@@ -503,12 +512,23 @@ def run_training(
         )
     )
 
-    # A avaliação roda no processo principal: com o avaliador vetorizado, um
+    # O NEAT puro avalia no processo principal: com o avaliador vetorizado, um
     # genoma custa décimos de milissegundo, menos que despachá-lo a outro processo.
+    # A afinação custa dezenas de milissegundos por genoma e se divide entre processos.
+    tuner = (
+        PopulationTuner(config, train_set, settings.tune_steps, settings.tune_mode, workers)
+        if settings.tune_steps > 0
+        else None
+    )
+
     def evaluate_population(genomes: list[tuple[int, neat.DefaultGenome]], config: neat.Config) -> None:
-        for _, genome in genomes:
+        if tuner is None:
+            fitnesses = [evaluate_genome(genome, config, train_set) for _, genome in genomes]
+        else:
+            fitnesses = tuner.fitnesses([genome for _, genome in genomes])
+        for (_, genome), fitness in zip(genomes, fitnesses, strict=True):
             # O neat-python inicia `fitness = None` sem anotação, e o pyright infere o tipo None.
-            genome.fitness = _fitness(genome, config, train_set, settings)  # pyright: ignore[reportAttributeAccessIssue]
+            genome.fitness = fitness  # pyright: ignore[reportAttributeAccessIssue]
 
     interrupted = False
     try:
@@ -523,16 +543,9 @@ def run_training(
         )
     except TimeLimitReached:
         print(f"\nTreino parado: o limite de {minutes:g} minutos de relógio foi atingido.")
+    finally:
+        if tuner is not None:
+            tuner.close()
 
     return (load_state(state_path) if state_path.exists() else None), interrupted
 
-
-def _fitness(
-    genome: neat.DefaultGenome,
-    config: neat.Config,
-    train_set: DataSet,
-    settings: TrainingSettings,
-) -> float:
-    if settings.tune_steps == 0:
-        return evaluate_genome(genome, config, train_set)
-    return tune_fitness(genome, config, train_set, settings.tune_steps, settings.tune_mode)

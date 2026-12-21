@@ -20,9 +20,9 @@ from function_predictor.neat_core.trainer import (
     run_training,
     scored_genome,
 )
-from function_predictor.neat_core.tuner import LAMARCKIAN, TUNE_MODES
+from function_predictor.neat_core.tuner import DEFAULT_WORKERS, LAMARCKIAN, TUNE_MODES
 from function_predictor.problem import DataSet, Problem, ProblemOptions
-from function_predictor.run_state import resolve_problem_options
+from function_predictor.run_state import InvalidSettings, resolve_problem_options
 
 
 def parse_override(text: str) -> tuple[str, str]:
@@ -35,7 +35,7 @@ def parse_override(text: str) -> tuple[str, str]:
 class NeatMethod:
     name = "neat"
     summary = "evolui a forma e os pesos da rede"
-    option_names = ("generations", "patience", "tune_steps", "tune_mode", "set", "preset", "new_phase")
+    option_names = ("generations", "patience", "tune_steps", "tune_mode", "workers", "set", "preset", "new_phase")
 
     def owns(self, state: Any) -> bool:
         return isinstance(state, TrainingState)
@@ -59,6 +59,12 @@ class NeatMethod:
             "--tune-mode",
             choices=TUNE_MODES,
             help=f"o que a afinação faz com o genoma (padrão: {LAMARCKIAN}); só vale com --tune-steps maior que 0",
+        )
+        group.add_argument(
+            "--workers",
+            type=int,
+            help=f"processos que afinam os genomas em paralelo (padrão: {DEFAULT_WORKERS}, metade das threads da máquina); "
+            "não muda o resultado e não fica gravado no treino",
         )
         group.add_argument(
             "--set",
@@ -89,6 +95,8 @@ class NeatMethod:
         minutes: float | None,
         args: argparse.Namespace,
     ) -> bool:
+        if args.workers is not None and args.workers < 1:
+            raise InvalidSettings("--workers precisa ser 1 ou mais.")
         state = load_state(state_path) if state_path.exists() else None
         phase = resolve_phase(
             state,
@@ -118,6 +126,7 @@ class NeatMethod:
             minutes=minutes,
             phase=phase,
             problem_options=problem_options,
+            workers=args.workers or DEFAULT_WORKERS,
         )
         if state is None or state.best_genome is None or state.best_genome.fitness is None:
             return interrupted

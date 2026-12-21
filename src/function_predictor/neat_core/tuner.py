@@ -10,7 +10,12 @@ from __future__ import annotations
 
 import copy
 import math
+import multiprocessing
+import os
+import signal
 from dataclasses import dataclass
+from multiprocessing.pool import Pool
+from multiprocessing.queues import Queue
 
 import neat
 import neat.aggregations as agg
@@ -27,6 +32,10 @@ LEARNING_RATE = 0.01
 LAMARCKIAN = "lamarckian"
 BALDWINIAN = "baldwinian"
 TUNE_MODES = (LAMARCKIAN, BALDWINIAN)
+
+# Um processo por núcleo físico (metade das threads, com hyper-threading): dois
+# processos dividindo um núcleo afinam mais devagar que um só.
+DEFAULT_WORKERS = max(1, (os.cpu_count() or 2) // 2)
 
 ConnectionKey = tuple[int, int]
 
@@ -179,19 +188,65 @@ def tuned_genome(
     return tuned
 
 
-def tune_fitness(
-    genome: neat.DefaultGenome,
-    config: neat.Config,
-    data: DataSet,
-    steps: int,
-    mode: str,
-) -> float:
-    """Afina o genoma e devolve o fitness do melhor conjunto de pesos.
+class PopulationTuner:
+    """Afina os genomas de cada geração, distribuídos entre `workers` processos.
 
-    Na lamarckiana os pesos escolhidos voltam ao genoma, que os passa adiante aos
-    filhos; na baldwiniana o genoma fica como estava e só o fitness reflete a afinação.
+    Cada genoma é afinado sozinho, numa thread, então o fitness e os pesos saem os
+    mesmos com qualquer número de processos. Na lamarckiana os pesos escolhidos
+    voltam ao genoma, que os passa adiante aos filhos; na baldwiniana o genoma fica
+    como estava e só o fitness reflete a afinação. Com `workers` 1 a afinação roda
+    no processo principal.
     """
-    tuned = tune_weights(genome, config, data, steps)
-    if mode == LAMARCKIAN:
-        apply_weights(genome, tuned)
-    return mse_to_fitness(tuned.mse)
+
+    def __init__(self, config: neat.Config, data: DataSet, steps: int, mode: str, workers: int) -> None:
+        self.config, self.data, self.steps, self.mode, self.workers = config, data, steps, mode, workers
+        self._pool: Pool | None = None
+        if workers == 1:
+            return
+        # O cfg, os dados e os passos chegam a cada processo uma vez, por uma fila;
+        # cada geração manda só os genomas. A partida do processo leva só a fila: o
+        # Windows abre os processos um depois do outro enquanto o que vai na partida
+        # passa do buffer do pipe (4 KB), e o cfg com os dados soma ~580 KB.
+        context = multiprocessing.get_context("spawn")
+        self._payloads = context.Queue()
+        for _ in range(workers):
+            self._payloads.put((config, data, steps))
+        self._pool = context.Pool(workers, initializer=_start_worker, initargs=(self._payloads,))
+
+    def fitnesses(self, genomes: list[neat.DefaultGenome]) -> list[float]:
+        if self._pool is None:
+            tuned = [tune_weights(genome, self.config, self.data, self.steps) for genome in genomes]
+        else:
+            chunksize = max(1, len(genomes) // (4 * self.workers))
+            pending = self._pool.map_async(_tune_in_worker, genomes, chunksize)
+            # A espera em fatias curtas deixa o Ctrl+C chegar ao processo principal.
+            while not pending.ready():
+                pending.wait(0.1)
+            tuned = pending.get()
+        if self.mode == LAMARCKIAN:
+            for genome, weights in zip(genomes, tuned, strict=True):
+                apply_weights(genome, weights)
+        return [mse_to_fitness(weights.mse) for weights in tuned]
+
+    def close(self) -> None:
+        if self._pool is not None:
+            self._pool.terminate()
+            self._pool.join()
+            self._payloads.cancel_join_thread()
+            self._payloads.close()
+
+
+_worker_task: tuple[neat.Config, DataSet, int] | None = None
+
+
+def _start_worker(payloads: Queue) -> None:
+    global _worker_task
+    # O Ctrl+C chega a todos os processos do terminal; quem encerra o pool é o principal.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    _worker_task = payloads.get()
+
+
+def _tune_in_worker(genome: neat.DefaultGenome) -> TunedWeights:
+    assert _worker_task is not None
+    config, data, steps = _worker_task
+    return tune_weights(genome, config, data, steps)
