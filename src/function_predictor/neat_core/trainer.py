@@ -16,6 +16,7 @@ from neat.reporting import BaseReporter
 
 from function_predictor import CONFIG_PATH, PRESETS_DIR
 from function_predictor.neat_core.evaluator import evaluate_genome
+from function_predictor.neat_core.species import FastSpeciesSet
 from function_predictor.neat_core.tuner import (
     BALDWINIAN,
     DEFAULT_WORKERS,
@@ -87,13 +88,18 @@ def build_config(
 
 
 def _read_config(config_path: str | Path) -> neat.Config:
-    return neat.Config(
+    config = neat.Config(
         neat.DefaultGenome,
         neat.DefaultReproduction,
         neat.DefaultSpeciesSet,
         neat.DefaultStagnation,
         str(config_path),
     )
+    # O cfg segue com a seção [DefaultSpeciesSet], que o neat-python acha pelo
+    # nome da classe; a população nasce com a especiação em lote, que lê as
+    # mesmas chaves e chega às mesmas espécies.
+    config.species_set_type = FastSpeciesSet
+    return config
 
 
 def preset_names(presets_dir: Path = PRESETS_DIR) -> list[str]:
@@ -413,6 +419,10 @@ class _StateSaver(BaseReporter):
 
 
 def _restore_population(state: TrainingState, config: neat.Config) -> neat.Population:
+    # Um treino salvo antes da especiação em lote guarda o DefaultSpeciesSet do
+    # neat-python; o FastSpeciesSet tem o mesmo estado e chega às mesmas espécies.
+    if type(state.species_set) is neat.DefaultSpeciesSet:
+        state.species_set.__class__ = FastSpeciesSet
     population = neat.Population(config, (state.population, state.species_set, state.generation))
     # O species_set vem do pickle com a config de espécies de quem o salvou; a
     # especiação lê a da fase em curso (compatibility_threshold).

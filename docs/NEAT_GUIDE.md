@@ -218,6 +218,8 @@ Os valores de peso e bias vêm do exemplo padrão do neat-python e funcionaram b
 |---|---|---|
 | `compatibility_threshold` | `2.4` | Distância genética máxima para duas redes caberem na mesma espécie. |
 
+A seção guarda o nome da classe do neat-python, mas quem separa as espécies é o `FastSpeciesSet` (`neat_core/species.py`): o mesmo algoritmo, com as distâncias de cada representante contra a população inteira calculadas de uma vez pelo numpy, e as mesmas espécies bit a bit. Com 10.000 indivíduos e 338 espécies, a geração caiu de uns 60 s para uns 4 s; sem isso, a especiação dominava o tempo das populações grandes, porque compara cada representante com cada genoma.
+
 Esta é a chave mais sensível do arquivo. O alvo é **5 a 15 espécies** durante a maior parte do treino. Com 1 espécie, nada protege as inovações. Com 30 espécies em 300 indivíduos, cada uma fica com cerca de 10 membros e quase nenhuma evolui.
 
 O valor 2,4 saiu de três treinos de calibração, todos com 300 indivíduos e semente 42:
