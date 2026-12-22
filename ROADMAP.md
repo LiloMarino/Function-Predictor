@@ -10,7 +10,7 @@
 >
 > **Arquivo morto:** [DECISIONS_ARCHIVE.md](DECISIONS_ARCHIVE.md) — itens encerrados saem dos dois documentos pra lá, inteiros. Consulta por ID.
 >
-> **Última mudança (2026-12-21):** F19 concluído: a afinação do NEAT (--tune-steps) divide os genomas entre processos, cerca de 5,5 vezes mais rápida por geração com o mesmo resultado.
+> **Última mudança (2026-12-22):** F2 concluído: a especiação do NEAT calcula as distâncias em lote, com a geração de 10.000 indivíduos e 338 espécies de ~60 s para ~4 s e as mesmas espécies; o marco M1 fecha.
 
 ## Glossário
 
@@ -24,14 +24,14 @@
 | **N4** | — | Descobrir a fórmula exata que gerou a sequência | — | — | — | — | — |
 | **N5** | — | Acompanhar e entender cada treino | — | — | — | — | — |
 | **N6** | — | Rodar um treino sem decorar comandos | — | [F16](#f16), [F17](#f17), [F18](#f18) | — | — | — |
-| [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (5 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (6 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **D2** | — | Motor de NEAT: neat-python | — | [F2](#f2), [F16](#f16), [F19](#f19) | — | — | ✅ |
+| [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 | — | — | — | ✅ |
 | [**F16**](#f16) | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | M4 | — | — | — | ✅ |
 | [**F17**](#f17) | Feature | Treino guiado no terminal | M4 | — | — | — | ✅ |
 | [**F18**](#f18) | Docs | README enxuto, com a referência de treino em docs | M4 | — | — | — | ✅ |
@@ -45,9 +45,7 @@
 
 > Derivado do grafo de dependências: os itens que podem ser pegos agora, com toda dependência já ✅. A ordem segue o plano: primeiro os itens de cada versão (ou marco) na ordem dele, depois o resto pelo "Destrava", que é quantos itens em aberto esperam por aquele, direta ou indiretamente. 💤 (sem prioridade) e 🚫 não entram.
 
-| ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F2**](#f2) | Performance | Especiação do neat-python em população grande | M1 · 3º | 0 | Médio | Bom | ⏳ |
+> Nenhum item livre no momento.
 
 ---
 
@@ -73,29 +71,20 @@
 >
 > **Serve:** N2
 >
-> **Progresso:** 3/4 concluídos
+> **Progresso:** 4/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | **F1** | Performance | Avaliador vetorizado: todas as janelas de uma vez | — | 📦 Arquivado |
 | 2 | [**F19**](#f19) | Performance | Afinação dos genomas em paralelo, um processo por núcleo | — | ✅ Concluído |
-| 3 | [**F2**](#f2) | Performance | Especiação do neat-python em população grande | — | ⏳ Pendente |
+| 3 | [**F2**](#f2) | Performance | Especiação do neat-python em população grande | — | ✅ Concluído |
 | 4 | **F3** | Spike | Benchmark de NEAT: neat-python vetorizado × TensorNEAT na GPU | — | 📦 Arquivado |
 
 ---
 
 ## ⏳ Pendente
 
-| ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F2** | Performance | Especiação do neat-python em população grande | N2 | D2 | M1 | — | Médio | Médio | Alto | Bom |
-
-<a id="f2"></a>
-**F2 — Especiação do neat-python em população grande.** Com o neat-python como motor (D2), a especiação é o gargalo das populações grandes: ela compara cada genoma com o representante de cada espécie em Python puro, e o custo cresce com população × espécies. No benchmark F3 (PC antigo, população 10.000, semente 1), a geração ia de 3,8 s (gerações 1 a 10, ~5 espécies) a 47 s (gerações 91 a 100, ~360 espécies), enquanto a avaliação vetorizada do F1 cresce só com a população (0,60 s com 3.000 genomas). Os presets de mais mutação (F16) tendem a formar mais espécies e pesam ainda mais aqui.
-
-Plano, pela skill `performance-tuning`: (1) o usuário roda `uv run train --problem next-value --method neat --run especiacao_10k --seed 1 --generations 100 --set pop_size=10000 --set no_fitness_termination=True`, que salva a população a cada geração; (2) a medição parte de uma cópia desse treino na geração 100 e cronometra 5 gerações a mais, código antigo num worktree lado a lado com o novo, 2 rodadas, o que cabe em 10 minutos; um cProfile de uma dessas gerações separa avaliação, distância entre genomas, especiação e reprodução; (3) atacar o que o perfil apontar entre os candidatos: cache das distâncias já calculadas, distância calculada sobre vetores numpy dos genes em vez de dicionários, e comparar primeiro com a espécie da geração anterior; (4) conferir a saída: mesmas espécies e mesmo melhor genoma bit a bit, direto e pausado no meio.
-
-**Aceite:** as 5 gerações a partir da geração 100 da população 10.000 em menos da metade do tempo do código atual, com a mesma população bit a bit.
+> Nenhum item neste status.
 
 ---
 
@@ -115,10 +104,20 @@ Plano, pela skill `performance-tuning`: (1) o usuário roda `uv run train --prob
 
 | ID | Tipo | Resumo | Serve | D# | Marco |
 | --- | --- | --- | --- | --- | --- |
+| **F2** | Performance | Especiação do neat-python em população grande | N2 | D2 | M1 |
 | **F16** | Feature | Presets de NEAT em arquivo, com fases gravadas no treino | N1, N6 | D2 | M4 |
 | **F17** | Feature | Treino guiado no terminal | N6 | — | M4 |
 | **F18** | Docs | README enxuto, com a referência de treino em docs | N6 | — | M4 |
 | **F19** | Performance | Afinação dos genomas em paralelo, um processo por núcleo | N2 | D2 | M1 |
+
+<a id="f2"></a>
+**F2 — Especiação do neat-python em população grande.** A especiação do neat-python compara cada representante com cada genoma, uma chamada em Python por par, duas vezes por geração (achar o novo representante de cada espécie e depois encaixar o resto): com 10.000 genomas e ~340 espécies, uns 7 milhões de distâncias, e a geração passava de um minuto. `FastSpeciesSet` (`neat_core/species.py`) roda o mesmo algoritmo com a distância de um representante contra a população inteira calculada de uma vez pelo numpy: os genes da população ficam indexados por chave, e cada parcela sai das mesmas operações de ponto flutuante, na mesma ordem, que o `DefaultGenome.distance`. O cache do neat-python responde a distância de B até A com a de A até B, que nem sempre é igual bit a bit; a comparação que ele responderia assim usa o valor calculado naquele sentido. A linha `Mean genetic distance` do console sai igual. O cfg segue com a seção `[DefaultSpeciesSet]`: `_read_config` troca só a classe que a população usa, e um treino salvo com a classe do neat-python continua com a nova. Junto, uma correção: salvar o estado consumia um número do contador de espécies, e as espécies criadas depois de continuar um treino ganhavam ids um abaixo dos do treino direto; a retomada agora pula esse número, como já fazia com o de neurônios.
+
+Medição (reduzida, decidida com o usuário em 2026-12-22, porque o treino de 100 gerações com 10.000 não cabe na verificação): população de 10.000 com 338 espécies, montada em 4 gerações com `compatibility_threshold` 1,7; dali, 3 gerações com o cfg padrão pelo comando `train`, código anterior num worktree pelo mesmo script, 2 rodadas, numa máquina de nuvem de 4 núcleos. Tempo por geração: antes 55,0 · 66,9 · 66,1 s e 56,6 · 66,3 · 69,1 s; depois 4,6 · 4,3 · 4,4 s e 3,9 · 4,1 · 4,2 s, cerca de 15 vezes mais rápido. A população final (10.000 genomas, ~370 mil valores entre fitness, genes, pesos e bias), os membros de cada espécie em ordem e o melhor genoma saíram idênticos nas quatro rodadas. Testes: `tests/test_species.py` compara com o `DefaultSpeciesSet` geração a geração (com dezenas de espécies e elites como representantes) e a retomada de um treino salvo com a classe antiga; `tests/test_resume.py` fixa os ids das espécies ao continuar. Limitação: a população medida tem redes pequenas (1 a 2 nós); numa geração 100, com redes maiores, as duas versões gastam mais por distância.
+
+Para confirmar no treino real: `uv run train --problem next-value --method neat --run especiacao_10k --seed 1 --generations 100 --set pop_size=10000 --set no_fitness_termination=True` e o tempo por geração (`Generation time`) nas últimas gerações, contra os ~46 s das gerações 91 a 100 do benchmark F3 no PC antigo (uns 23 s no i9, pela razão de 2,0 da D2).
+
+**Aceite:** batido na medição reduzida: 3 gerações de 10.000 com 338 espécies em 13,3 e 12,2 s, contra 188,0 e 192,1 s do código anterior (o aceite pedia menos da metade), com a mesma população bit a bit.
 
 <a id="f16"></a>
 **F16 — Presets de NEAT em arquivo, com fases gravadas no treino.** O usuário passa a escolher uma configuração pronta de NEAT pelo nome (`--preset explore` ou `--preset refine`) e a trocar de preset no meio de um treino, por exemplo explorar nas primeiras 200 gerações e refinar depois, com cada trecho registrado no treino.
