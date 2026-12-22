@@ -2,7 +2,7 @@
 
 Companion do [ROADMAP.md](ROADMAP.md). Aqui mora o porquê: as necessidades (`N#`) e as decisões que valem para o projeto inteiro (`D#`). O que construir, em que ordem e em que estado mora no ROADMAP, nos itens (`F#`) e marcos (`M#`). Os dois documentos concordam sempre sobre IDs e status de `D#`; o ROADMAP é gerado por script.
 
-**Última mudança:** TensorNEAT abandonado: D2 escolhe o neat-python como motor e substitui a D1. Nasce a N6, rodar um treino sem decorar comandos.
+**Última mudança:** F2 concluído: a especiação do NEAT calcula as distâncias em lote, e a consequência da D2 sobre o gargalo das populações grandes foi atualizada.
 
 ## Contexto
 
@@ -42,5 +42,5 @@ Escolher problema, método, função e duração sem ler o README inteiro nem mo
 
 **Decisão:** neat-python na CPU, com o avaliador vetorizado (F1) e a afinação dos pesos por Adam em PyTorch (F5). Substitui a D1 (TensorNEAT).
 **Por quê:** o TensorNEAT não instala de forma reprodutível (repositório fora do GitHub desde 2026-12-03 e fora do PyPI). No i9-12900KF o neat-python faz a mesma conta (mesma semente, mesmas espécies) 2,0 vezes mais rápido que no PC do benchmark F3: população 1.000 com 100 gerações, de 44,3 s para 21,0 s; população 10.000, gerações 1 a 10, de 36,6 s para 18,4 s. Isso projeta uns 19,5 s por geração (mediana) na população 10.000, contra 29,4 s do TensorNEAT com teto de 400 espécies na mesma GTX 1660 SUPER. O neat-python também não tem teto de nós, conexões ou espécies, e a afinação por gradiente já roda nele.
-**Consequências:** em população grande o gargalo é a especiação, em Python puro (F2). A projeção da população 10.000 vem de 10 gerações: o benchmark completo (`benchmarks/neat_python_bench.py --pop 10000`) confirma. Reabre com uma placa de vídeo nova e um motor de NEAT em GPU que instale.
+**Consequências:** em população grande o gargalo era a especiação, em Python puro; desde o F2 ela calcula as distâncias em lote, com as mesmas espécies. A projeção da população 10.000 vem de 10 gerações: o benchmark completo (`benchmarks/neat_python_bench.py --pop 10000`) confirma. Reabre com uma placa de vídeo nova e um motor de NEAT em GPU que instale.
 
