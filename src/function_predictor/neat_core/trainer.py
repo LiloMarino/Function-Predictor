@@ -429,6 +429,12 @@ def _restore_population(state: TrainingState, config: neat.Config) -> neat.Popul
         # número, e assim pausar e continuar dá o mesmo treino que rodar direto.
         next(node_indexer)
     config.genome_config.node_indexer = node_indexer
+    species_indexer = population.species.indexer
+    if species_indexer is not None:
+        # O mesmo vale para o contador de espécies: salvar o species_set consome
+        # um número (o __getstate__ do neat-python chama next), e a retomada pula
+        # esse número para as espécies novas terem os ids do treino direto.
+        next(species_indexer)
     population.best_genome = state.best_genome
     # O construtor da Population semeia o `random` com o seed do cfg; o estado
     # salvo é restaurado depois dele para a sequência de sorteios continuar.
